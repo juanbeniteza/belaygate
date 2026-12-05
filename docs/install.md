@@ -159,6 +159,9 @@ For approvals on your phone, see the ntfy section of
 
 ## Updating
 
+If you used the quick install, run `install.sh` again (or `sh install.sh 0.2.0` for a given
+version). It restarts a running service. If you installed with npm:
+
 ```sh
 npm install -g belaygate@latest
 systemctl restart belaygate
@@ -174,15 +177,15 @@ to survive a compromised gateway.
 
 ## Docker
 
-The image runs as uid 1000 and expects the config in `/etc/belaygate` and state in a
-volume at `/var/lib/belaygate`:
+Images for amd64 and arm64 are published to `ghcr.io/juanbeniteza/belaygate`, tagged with
+the version and `latest`. The image runs as uid 1000 and expects the config in
+`/etc/belaygate` and state in a volume at `/var/lib/belaygate`:
 
 ```sh
-docker build -t belaygate https://github.com/juanbeniteza/belaygate.git
 docker run -d --name belaygate --restart unless-stopped -p 8787:8787 \
   -v /etc/belaygate:/etc/belaygate:ro \
   -v belaygate-state:/var/lib/belaygate \
-  belaygate
+  ghcr.io/juanbeniteza/belaygate:0.1.0
 docker exec belaygate node /app/dist/cli.js pending
 ```
 
@@ -190,4 +193,7 @@ In the config, set `listen.host: 0.0.0.0` (the container's own interface) and li
 can reach the published port. The token file must be owned by uid 1000 with mode 0600,
 and the policy must not be writable by group or others.
 
-To try it without a cluster: `docker run --rm -p 8787:8787 belaygate dev --host 0.0.0.0`.
+To try it without a cluster:
+`docker run --rm -p 8787:8787 ghcr.io/juanbeniteza/belaygate dev --host 0.0.0.0`.
+
+To build the image yourself: `docker build -t belaygate https://github.com/juanbeniteza/belaygate.git`.
