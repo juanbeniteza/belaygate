@@ -1,5 +1,10 @@
 # belaygate
 
+[![npm](https://img.shields.io/npm/v/belaygate?logo=npm)](https://www.npmjs.com/package/belaygate)
+[![Docker image](https://img.shields.io/badge/docker-ghcr.io%2Fjuanbeniteza%2Fbelaygate-2496ED?logo=docker&logoColor=white)](https://github.com/juanbeniteza/belaygate/pkgs/container/belaygate)
+[![CI](https://github.com/juanbeniteza/belaygate/actions/workflows/ci.yml/badge.svg)](https://github.com/juanbeniteza/belaygate/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 **Let AI agents operate your Proxmox cluster, with a rope attached.**
 
 belaygate is an [MCP](https://modelcontextprotocol.io) server that sits between an agent
@@ -24,13 +29,12 @@ instead of a root shell. Every call goes through a written policy:
 ## Try it
 
 ```sh
-git clone https://github.com/juanbeniteza/belaygate.git && cd belaygate
-corepack enable && pnpm install && pnpm build
-node packages/server/dist/cli.js dev
+npx belaygate dev
 ```
 
-This runs the gateway against a built-in fake Proxmox cluster and prints the command to
-connect Claude Code. (Once released on npm: `npx belaygate dev`.)
+This runs the gateway against a built-in fake Proxmox cluster (nothing real is touched) and
+prints the command to connect Claude Code. It needs Node.js 22.12 or newer. With Docker
+instead: `docker run --rm -p 8787:8787 ghcr.io/juanbeniteza/belaygate dev --host 0.0.0.0`.
 
 New to this? Read **[Getting started](docs/getting-started.md)**: what belaygate does, how
 to think about it, and a step-by-step setup. Then [install it in an LXC container](docs/install.md)
