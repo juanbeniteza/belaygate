@@ -1,6 +1,6 @@
 {
   "name": "@belaygate/adapter-proxmox",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Proxmox VE adapter for belaygate: typed tools, live target resolution and snapshots.",
   "license": "Apache-2.0",
   "homepage": "https://github.com/juanbeniteza/belaygate#readme",
