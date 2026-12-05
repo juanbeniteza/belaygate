@@ -103,3 +103,6 @@ Proxmox also refuses to snapshot a container that has **any bind mount or device
 (`mp0: /host/path,...`), even with `backup=0`. On ZFS, rollback only works to the most
 recent snapshot. When a rule asks for a snapshot that cannot be taken, belaygate refuses
 the call rather than running it unprotected.
+
+`belaygate check` lists every guest that cannot be snapshotted and why, and which of your
+policy rules that affects.

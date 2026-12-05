@@ -125,12 +125,14 @@ systemd (or Docker), follow [Install in an LXC container](install.md).
 
 ### 1. Decide where it runs
 
-Run belaygate in **its own small LXC container or VM**, not on the Proxmox host and not on
-the machine where the agent runs. It needs little: 1 CPU and 256 MB of memory are plenty. The agent's machine
-must be able to reach belaygate's port; belaygate must be able to reach the Proxmox API
-on port 8006.
+Any Linux machine (or Docker host) works if it can reach the Proxmox API on port 8006 and
+your agent can reach belaygate's port. It needs little: 1 CPU and 256 MB of memory are
+plenty.
 
-Create a dedicated user for it, for example `belaygate`.
+The safest place is **its own small LXC container or VM**: belaygate holds the Proxmox
+token, so keep it off the Proxmox host and away from the machine the agent runs on. Then a
+compromised agent cannot read the token or edit the policy. The
+[install script](install.md#quick-install) sets it up as a service with its own user.
 
 ### 2. Create a Proxmox API token
 
@@ -138,13 +140,8 @@ Follow [proxmox-token.md](proxmox-token.md). In short: a token that can **read
 everything**, but can **change only guests in one pool**. Keep critical guests out of that
 pool. Then even a mistake in your policy cannot touch them, because Proxmox itself refuses.
 
-Save the token as one line in a file only the gateway user can read:
-
-```sh
-echo 'belaygate@pve!gateway=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx' > /etc/belaygate/pve.token
-chown belaygate /etc/belaygate/pve.token
-chmod 600 /etc/belaygate/pve.token
-```
+Keep the token ID and secret at hand for step 4. To start read-only, the three commands in
+the [README](../README.md#set-up) are enough.
 
 ### 3. Tag your guests
 
@@ -152,49 +149,55 @@ In the Proxmox UI, add the tag `critical` to guests the agent must never change:
 the password manager, the machine the agent itself runs on. Add other tags if you want
 rules to treat groups of guests differently, for example `dev`.
 
-### 4. Write the policy
-
-Copy [examples/policy.yaml](../examples/policy.yaml) to `/etc/belaygate/policy.yaml` and
-read [Writing your policy](#writing-your-policy) below. The file must not be writable by the
-gateway user, so that a compromised gateway cannot loosen its own rules:
+### 4. Run the setup
 
 ```sh
-chown root:root /etc/belaygate/policy.yaml
-chmod 644 /etc/belaygate/policy.yaml
+belaygate init
+```
+
+It asks for the Proxmox address, shows the certificate fingerprint (compare it with
+`pvenode cert info` on the node, the line for `pve-ssl.pem`), asks for the token, and checks
+that Proxmox accepts it. Then it asks which address to listen on (a LAN or VPN address
+your agent can reach, **never a public one**) and a name for your agent.
+
+It writes three files: `belaygate.yaml` (the config), `pve.token` (readable only by the
+gateway) and `policy.yaml` (the example policy, if you have none). It creates a token for
+the agent and prints it once, with the command to connect. Run as root it uses
+`/etc/belaygate`; otherwise the current folder, or `--dir`.
+
+### 5. Adjust the policy
+
+The example policy lets agents read everything, asks you before power and config changes,
+takes a snapshot before config changes, and never touches guests tagged `critical`. Read
+[Writing your policy](#writing-your-policy) below to change it, then check it:
+
+```sh
 belaygate policy check /etc/belaygate/policy.yaml
 ```
 
-### 5. Create a token for the agent
+The file must not be writable by the gateway user (`chmod 644`, owned by root), so that a
+compromised gateway cannot loosen its own rules.
+
+### 6. Check which guests can be snapshotted
 
 ```sh
-belaygate agent-token --name claude
+belaygate check
 ```
 
-It prints a token (`bgt_...`) and a `token_sha256` line. The config stores only the hash.
-The token itself goes to the agent in the next step. Make one per agent, so the audit log
-tells them apart.
-
-### 6. Write the config
-
-Copy [examples/belaygate.yaml](../examples/belaygate.yaml) to
-`/etc/belaygate/belaygate.yaml` and fill in:
-
-- `listen.host`: an address the agent can reach. Use a LAN or VPN (for example Tailscale)
-  address, **never a public one**.
-- `agents`: the name and `token_sha256` from step 5.
-- `proxmox.url`, `proxmox.token_file`, and `proxmox.fingerprint`. Get the fingerprint on
-  the Proxmox host with `pvenode cert info` (the SHA-256 line), so belaygate refuses to
-  talk to anything else.
-- `state_dir`: for example `/var/lib/belaygate`, owned by the gateway user.
+It lists the guests Proxmox cannot snapshot and why, for example a container with a bind
+mount, or a raw disk on directory storage. A rule with `snapshot: before` refuses changes
+to those guests rather than making them without an undo point; `check` names the rules
+that this affects.
 
 ### 7. Start it
 
 ```sh
-sudo -u belaygate belaygate serve --config /etc/belaygate/belaygate.yaml
+systemctl enable --now belaygate   # installed with the install script
+belaygate serve                    # otherwise
 ```
 
 If something is wrong, for example a file with loose permissions, it refuses to start
-and tells you what to fix. Run it under systemd or similar to keep it running.
+and tells you what to fix.
 
 ### 8. Connect the agent
 

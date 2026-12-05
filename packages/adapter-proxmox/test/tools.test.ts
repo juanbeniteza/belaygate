@@ -56,7 +56,7 @@ describe("read tools", () => {
   it("lists guests with parsed tags and filters", async () => {
     const { run } = setup();
     const { result: all } = await run("pve_list_guests", {});
-    expect(all).toHaveLength(8);
+    expect(all).toHaveLength(9);
     expect(all[0]).toEqual({
       vmid: 100,
       type: "lxc",
@@ -68,7 +68,7 @@ describe("read tools", () => {
     const { result: dev } = await run("pve_list_guests", { tag: "dev", status: "running" });
     expect(dev.map((g: { vmid: number }) => g.vmid)).toEqual([101]);
     const { result: pve2 } = await run("pve_list_guests", { node: "pve2", type: "lxc" });
-    expect(pve2.map((g: { vmid: number }) => g.vmid)).toEqual([104, 106]);
+    expect(pve2.map((g: { vmid: number }) => g.vmid)).toEqual([104, 106, 107]);
   });
 
   it("resolves the target from live data", async () => {
@@ -261,12 +261,48 @@ describe("snapshot tools", () => {
   it("refuses guests whose storage cannot snapshot, before calling Proxmox", async () => {
     const { run, fake } = setup();
     await expect(run("pve_snapshot_create", { vmid: 103 })).rejects.toThrow(
-      /scsi0 on "local": only qcow2 images on file storage can be snapshotted/,
+      /scsi0 is a raw image on "local" \(dir\); on file storage only qcow2 images can be snapshotted/,
     );
     await expect(run("pve_snapshot_create", { vmid: 106 })).rejects.toThrow(
-      /"lvm" does not support/,
+      /rootfs is on "thick" \(lvm\), which does not support snapshots/,
     );
     expect(fake.requests.filter((r) => r.method === "POST")).toEqual([]);
+  });
+
+  it("reports snapshot support for every guest, with reasons", async () => {
+    const { run } = setup();
+    const { result, action } = await run("pve_snapshot_support", {});
+    expect(action.targets).toEqual([]);
+    const byId = Object.fromEntries(
+      (result as { guests: { vmid: number }[] }).guests.map((g) => [g.vmid, g]),
+    );
+    expect((result as { summary: string }).summary).toBe("5 of 9 guest(s) can be snapshotted");
+    expect(byId[101]).toEqual({
+      vmid: 101,
+      type: "qemu",
+      name: "web-1",
+      node: "pve1",
+      snapshot: true,
+    });
+    expect(byId[107]).toMatchObject({
+      snapshot: false,
+      reason: expect.stringMatching(/^mp0 is a bind mount \(\/tank\/media\)/),
+    });
+    expect(byId[103]).toMatchObject({
+      snapshot: false,
+      reason: expect.stringMatching(/raw image/),
+    });
+    expect(byId[9000]).toMatchObject({
+      snapshot: false,
+      reason: expect.stringMatching(/template/),
+    });
+  });
+
+  it("reports one guest when given a vmid, and targets it", async () => {
+    const { run } = setup();
+    const { result, action } = await run("pve_snapshot_support", { vmid: 107 });
+    expect(action.targets).toMatchObject([{ provider: "pve", id: "107", name: "media" }]);
+    expect((result as { guests: unknown[] }).guests).toHaveLength(1);
   });
 
   it("allows qcow2 on file storage and zfs", async () => {

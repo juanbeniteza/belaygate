@@ -112,18 +112,35 @@ describe("snapshotSupport", () => {
   });
 
   it.each([
-    ["lxc", { rootfs: "local:1/vm-1-disk-0.raw,size=4G" }, /"dir" does not support/],
-    ["qemu", { scsi0: "local:1/vm-1-disk-0.raw" }, /only qcow2/],
-    ["qemu", { scsi0: "thick:vm-1-disk-0" }, /"lvm" does not support/],
+    [
+      "lxc",
+      { rootfs: "local:1/vm-1-disk-0.raw,size=4G" },
+      /^rootfs is on "local" \(dir\); container volumes can be snapshotted only on LVM-thin/,
+    ],
+    ["qemu", { scsi0: "local:1/vm-1-disk-0.raw" }, /^scsi0 is a raw image on "local" \(dir\)/],
+    [
+      "qemu",
+      { scsi0: "thick:vm-1-disk-0" },
+      /^scsi0 is on "thick" \(lvm\), which does not support/,
+    ],
     [
       "qemu",
       { scsi0: "local-lvm:vm-1-disk-0", scsi1: "/dev/disk/by-id/ata-X" },
-      /bind mount or device/,
+      /^scsi1 is a passed-through disk \(\/dev\/disk\/by-id\/ata-X\)/,
     ],
-    ["lxc", { rootfs: "local-lvm:vm-1-disk-0", mp0: "/mnt/host,mp=/data" }, /bind mount/],
-    ["qemu", { scsi0: "gone:vm-1-disk-0" }, /unknown storage "gone"/],
-    ["qemu", { template: 1, scsi0: "local-lvm:base-1-disk-0" }, /templates/],
+    [
+      "lxc",
+      { rootfs: "local-lvm:vm-1-disk-0", mp0: "/mnt/host,mp=/data" },
+      /^mp0 is a bind mount \(\/mnt\/host\); Proxmox cannot snapshot a container/,
+    ],
+    ["qemu", { scsi0: "gone:vm-1-disk-0" }, /storage "gone", which this node does not list/],
+    ["qemu", { template: 1, scsi0: "local-lvm:base-1-disk-0" }, /template/],
     ["lxc", { memory: 512 }, /no disks/],
+    [
+      "lxc",
+      { rootfs: "local:1/vm-1-disk-0.raw", mp0: "/a,mp=/a", mp1: "local-lvm:vm-1-disk-1,mp=/b" },
+      /^rootfs is on "local".*; mp0 is a bind mount \(\/a\)/,
+    ],
   ] as const)("refuses %s %j", (type, config, reason) => {
     const r = check(type, config);
     expect(r.ok).toBe(false);

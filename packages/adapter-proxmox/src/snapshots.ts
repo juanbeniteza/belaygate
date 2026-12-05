@@ -6,7 +6,7 @@ import {
   type Target,
 } from "@belaygate/core";
 import { type PveClient, path } from "./client.js";
-import { guestPath, targetGuest } from "./guests.js";
+import { type Guest, guestPath, targetGuest } from "./guests.js";
 
 /** Storage types whose volumes support snapshots for both VMs and containers. */
 const SNAPSHOT_STORAGE = new Set(["lvmthin", "zfspool", "zfs", "rbd", "btrfs"]);
@@ -40,9 +40,11 @@ export function configDisks(config: Record<string, unknown>): Disk[] {
   return disks;
 }
 
+const STORAGE_HINT = "LVM-thin, ZFS, Ceph RBD or Btrfs";
+
 /**
- * Decides whether Proxmox can snapshot every disk of a guest. Pure, so it is easy to test
- * against real storage layouts.
+ * Decides whether Proxmox can snapshot every disk of a guest, and if not, says why for each
+ * disk that blocks it. Pure, so it is easy to test against real storage layouts.
  */
 export function snapshotSupport(
   type: "qemu" | "lxc",
@@ -50,31 +52,102 @@ export function snapshotSupport(
   storageTypes: ReadonlyMap<string, string>,
 ): SnapshotSupport {
   if (config.template === 1 || config.template === "1") {
-    return { ok: false, reason: "templates cannot be snapshotted" };
+    return { ok: false, reason: "it is a template; Proxmox cannot snapshot templates" };
   }
   const disks = configDisks(config);
-  if (disks.length === 0) return { ok: false, reason: "guest has no disks" };
+  if (disks.length === 0) return { ok: false, reason: "it has no disks" };
+  const problems: string[] = [];
   for (const d of disks) {
+    const volume = capText(d.volume, 120);
     if (d.storage === "") {
       // Proxmox refuses the whole snapshot when any mount point is a bind mount or device,
       // even with backup=0 (checked on PVE 9.3).
-      return {
-        ok: false,
-        reason: `${d.key} is a bind mount or device (${d.volume}); Proxmox cannot snapshot guests with those`,
-      };
+      problems.push(
+        type === "lxc"
+          ? `${d.key} is a bind mount (${volume}); Proxmox cannot snapshot a container with bind or device mounts`
+          : `${d.key} is a passed-through disk (${volume}); Proxmox cannot snapshot it`,
+      );
+      continue;
     }
     const st = storageTypes.get(d.storage);
-    if (st === undefined)
-      return { ok: false, reason: `${d.key} uses unknown storage "${d.storage}"` };
+    if (st === undefined) {
+      problems.push(`${d.key} uses storage "${d.storage}", which this node does not list`);
+      continue;
+    }
     if (SNAPSHOT_STORAGE.has(st)) continue;
-    if (type === "qemu" && FILE_STORAGE.has(st) && d.volume.endsWith(".qcow2")) continue;
-    const why =
-      type === "qemu" && FILE_STORAGE.has(st)
-        ? "only qcow2 images on file storage can be snapshotted"
-        : `storage type "${st}" does not support snapshots`;
-    return { ok: false, reason: `${d.key} on "${d.storage}": ${why}` };
+    if (type === "qemu" && FILE_STORAGE.has(st)) {
+      if (d.volume.endsWith(".qcow2")) continue;
+      problems.push(
+        `${d.key} is a raw image on "${d.storage}" (${st}); on file storage only qcow2 images can be snapshotted`,
+      );
+      continue;
+    }
+    problems.push(
+      type === "lxc" && FILE_STORAGE.has(st)
+        ? `${d.key} is on "${d.storage}" (${st}); container volumes can be snapshotted only on ${STORAGE_HINT}`
+        : `${d.key} is on "${d.storage}" (${st}), which does not support snapshots; use ${STORAGE_HINT}`,
+    );
   }
-  return { ok: true };
+  return problems.length === 0 ? { ok: true } : { ok: false, reason: problems.join("; ") };
+}
+
+export interface SnapshotReportRow {
+  vmid: number;
+  type: "qemu" | "lxc";
+  name: string;
+  node: string;
+  snapshot: boolean;
+  /** Why Proxmox cannot snapshot this guest. Set when `snapshot` is false. */
+  reason?: string;
+}
+
+/**
+ * Checks every guest (or the given ones) for snapshot support. Guests whose config cannot be
+ * read are reported as not snapshottable, with the error as the reason.
+ */
+export async function snapshotReport(
+  client: PveClient,
+  guests: readonly Guest[],
+  signal?: AbortSignal,
+): Promise<SnapshotReportRow[]> {
+  const storageByNode = new Map<string, Promise<Map<string, string>>>();
+  const storageOf = (node: string) => {
+    let p = storageByNode.get(node);
+    if (!p) {
+      p = client
+        .get<StorageRow[]>(path`/nodes/${node}/storage`, undefined, signal)
+        .then((rows) => new Map(rows.map((r) => [r.storage, r.type])));
+      storageByNode.set(node, p);
+    }
+    return p;
+  };
+  const rows: SnapshotReportRow[] = new Array(guests.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < guests.length) {
+      const i = next++;
+      const g = guests[i] as Guest;
+      const base = { vmid: g.vmid, type: g.type, name: g.name, node: g.node };
+      try {
+        const [config, storage] = await Promise.all([
+          client.get<Record<string, unknown>>(`${guestPath(g)}/config`, undefined, signal),
+          storageOf(g.node),
+        ]);
+        const s = snapshotSupport(g.type, config, storage);
+        rows[i] = s.ok
+          ? { ...base, snapshot: true }
+          : { ...base, snapshot: false, reason: s.reason };
+      } catch (err) {
+        rows[i] = {
+          ...base,
+          snapshot: false,
+          reason: `cannot check: ${capText((err as Error).message, 200)}`,
+        };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, guests.length) }, worker));
+  return rows;
 }
 
 interface StorageRow {

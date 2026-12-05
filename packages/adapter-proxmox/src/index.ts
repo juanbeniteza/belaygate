@@ -36,6 +36,12 @@ export {
   parseTags,
   resolveGuest,
 } from "./guests.js";
-export { configDisks, createSnapshotProvider, snapshotSupport } from "./snapshots.js";
+export {
+  configDisks,
+  createSnapshotProvider,
+  type SnapshotReportRow,
+  snapshotReport,
+  snapshotSupport,
+} from "./snapshots.js";
 export { chainFingerprints, normalizeFingerprint, type TlsOptions } from "./tls.js";
 export { createTools, GATEWAY_SNAPSHOT_PREFIX, type ToolOptions } from "./tools.js";

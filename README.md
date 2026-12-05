@@ -78,7 +78,8 @@ docker pull ghcr.io/juanbeniteza/belaygate
 
 ## Set up
 
-**1. Create a Proxmox API token.** On a Proxmox node, this makes a read-only one to start:
+**1. Make a Proxmox API token.** On a Proxmox node, this creates a read-only one to start
+with:
 
 ```sh
 pveum user add belaygate@pve
@@ -86,42 +87,20 @@ pveum user token add belaygate@pve gateway --privsep 0   # copy the secret it pr
 pveum acl modify / --users belaygate@pve --roles PVEAuditor
 ```
 
-Save it in a file as one line, `belaygate@pve!gateway=<secret>`, readable only by the user
-that runs belaygate (`chmod 600`). To let the agent change guests later, see the
-[token guide](docs/proxmox-token.md).
+To let the agent change guests later, see the [token guide](docs/proxmox-token.md).
 
-**2. Create a token for your agent:**
+**2. Run the setup** on the machine where belaygate runs (as root if you used the install
+script):
 
 ```sh
-belaygate agent-token --name claude
+belaygate init
 ```
 
-It prints a secret `bgt_...` token for the agent and a `token_sha256` line for the config.
+It asks for the Proxmox address and the token, checks the certificate and the token, and
+writes the config. At the end it prints the command to connect your agent, and which of
+your guests Proxmox can snapshot (and why not, for the others).
 
-**3. Edit the config.** The installer put it at `/etc/belaygate/belaygate.yaml` (otherwise
-copy [examples/belaygate.yaml](examples/belaygate.yaml) and
-[examples/policy.yaml](examples/policy.yaml)). Fill in these parts:
-
-```yaml
-listen:
-  host: 192.168.1.50 # an address of this machine that your agent can reach
-  port: 8787
-agents:
-  - name: claude
-    token_sha256: "..." # from step 2
-proxmox:
-  url: https://proxmox.lan:8006
-  token_file: /etc/belaygate/pve.token # the file from step 1
-  fingerprint: "..." # `pvenode cert info` on the node: the fingerprint of pve-ssl.pem
-```
-
-Without the install script, also set `state_dir` to a folder the user running belaygate can
-write to.
-
-The policy (`policy.yaml`) decides what the agent may do. The example lets it read
-everything and asks you before any change. See the [policy reference](docs/policy.md).
-
-**4. Start it:**
+**3. Start it:**
 
 ```sh
 systemctl enable --now belaygate   # if you used the install script
@@ -129,9 +108,10 @@ belaygate serve                    # otherwise
 ```
 
 With Docker, see [running the image](docs/install.md#docker). If something is wrong,
-belaygate refuses to start and says what to fix.
+belaygate refuses to start and says what to fix. `belaygate check` tests the setup at any
+time.
 
-**5. Connect your agent:**
+**4. Connect your agent** with the command `init` printed. It looks like this:
 
 ```sh
 # Claude Code
@@ -148,8 +128,8 @@ bearer_token_env_var = "BELAYGATE_TOKEN"
 
 Now ask your agent to check your Proxmox.
 
-**6. Approve changes.** When the agent asks for something that needs approval, it tells
-you. On the belaygate machine:
+**5. Approve changes.** The policy `init` wrote (`policy.yaml`) lets the agent read
+everything and asks you before any change. When it asks, approve on the belaygate machine:
 
 ```sh
 belaygate pending
@@ -157,7 +137,8 @@ belaygate approve <id>    # or: belaygate deny <id>
 ```
 
 You can also approve from your phone with
-[ntfy](docs/getting-started.md#9-optional-approve-from-your-phone).
+[ntfy](docs/getting-started.md#9-optional-approve-from-your-phone). To change what needs
+approval, edit `policy.yaml` ([policy reference](docs/policy.md)).
 
 ## Documentation
 

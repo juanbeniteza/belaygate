@@ -21,10 +21,16 @@ sh install.sh        # or: sh install.sh 0.1.0
 ```
 
 It installs Node.js if needed (the official build, checked against its SHA-256), puts
-belaygate in `/opt/belaygate`, creates the `belaygate` user, copies the example config and
-policy to `/etc/belaygate` and installs the systemd unit. It does not start the service.
-Then do steps 3 (token and agent token), 4 (config), 5 (`systemctl enable --now
-belaygate`) and 6 below. Run it again to upgrade; your config is never overwritten.
+belaygate in `/opt/belaygate`, creates the `belaygate` user, copies the example policy to
+`/etc/belaygate` and installs the systemd unit. It does not start the service. Then:
+
+```sh
+belaygate init                     # connects to Proxmox and writes the config
+systemctl enable --now belaygate
+```
+
+and connect your agent with the command `init` prints (step 6 below). Run the script
+again to upgrade; your config is never overwritten.
 
 The rest of this page does the same by hand.
 
