@@ -58,7 +58,8 @@ agent that asked. Before running an approved call, the gateway re-reads the gues
 evaluates the policy again; if the guest is now protected or the policy changed, the call
 does not run.
 
-Pending approvals live in memory. If the gateway restarts, the agent has to ask again.
+Pending approvals are saved in the state directory, so they survive a restart: the agent
+can call `gate_await` again and you can still approve.
 
 ## Operating
 
@@ -92,7 +93,8 @@ rejected: the gateway keeps the previous policy and records `policy_rejected`.
 
 When a rule says `snapshot: before`, the gateway snapshots each target before the call and
 records it in `snapshots.json` in the state directory. Gateway snapshots are named
-`belay-<timestamp>-<random>`; agents cannot create snapshots with that prefix. If a target
+`belay-<timestamp>-<random>`; agents cannot create or delete snapshots with that prefix,
+so an agent cannot remove the undo point for its own change. If a target
 cannot be snapshotted (for example a raw disk on directory storage, or a container with a
 bind mount), the call does not run.
 
@@ -109,5 +111,6 @@ denied.
 | ---------------- | ------------------------------------------------------------- |
 | `audit.jsonl`    | Append-only, hash-chained audit log (arguments are redacted)  |
 | `snapshots.json` | Snapshots the gateway took                                    |
+| `approvals.json` | Pending approvals and recent results (kept for 24 hours)      |
 | `link.key`       | Key that signs approval links. Delete it to invalidate links. |
 | `admin.sock`     | Operator socket                                               |

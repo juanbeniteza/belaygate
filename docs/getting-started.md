@@ -311,7 +311,8 @@ snapshots you made yourself.
 ## Troubleshooting
 
 **The agent says a call was refused.** The message names the rule or says the guest is
-protected. Ask the agent to run `gate_plan` for the same call to see the full decision.
+protected. The agent can run `gate_plan` for the same call to see what the policy decides,
+and `belaygate audit tail` on the gateway host shows every decision.
 
 **`403 Permission check failed` from Proxmox.** The policy allowed it, but the Proxmox
 token cannot do it. Usually the guest is not in the token's pool. This is the second
@@ -322,8 +323,8 @@ take one (raw disks on directory storage, thick LVM), or a container has a bind 
 belaygate does not run the change without the snapshot. Move the guest to LVM-thin, ZFS,
 Ceph or qcow2 storage, or write a rule without `snapshot: before` for it.
 
-**`APPROVAL_LOST`.** The gateway restarted while a request was pending. Ask the agent to
-try again.
+**`APPROVAL_LOST`.** The gateway no longer knows the call behind an approval (for example
+after the state directory was reset). Ask the agent to try again.
 
 **The gateway will not start.** Read the message: it names the file and the `chmod` to run
 for permission problems. If it says the audit log failed verification, someone or

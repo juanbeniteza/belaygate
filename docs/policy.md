@@ -149,10 +149,13 @@ Besides the provider tools, the gateway adds its own:
 
 | Tool                 | Risk        | Policy                                                       |
 | -------------------- | ----------- | ------------------------------------------------------------ |
-| `gate_plan`          | read        | Not evaluated. Shows what the policy would decide.           |
+| `gate_plan`          | read        | Evaluated as a read of the planned call's targets.           |
 | `gate_await`         | read        | Not evaluated. Waits for an approval and returns the result. |
 | `gate_audit_query`   | read        | Not evaluated. The calling agent's own recent records.       |
 | `gate_rollback_last` | destructive | Evaluated like any tool, against the guest's live tags.      |
+
+So an agent that may not read a guest cannot plan calls on it either, and refusals name
+targets only by id (`pve/lxc/100`), never by name or tag.
 
 Match `gate_rollback_last` in a rule (for example together with `pve_snapshot_rollback`)
 if agents should be able to undo gateway changes.
