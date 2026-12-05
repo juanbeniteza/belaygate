@@ -73,7 +73,8 @@ Pending approvals live in memory. If the gateway restarts, the agent has to ask 
 
 These talk to the gateway through `admin.sock` in the state directory. Only the gateway's
 user can open it; run them as that user (for example with `sudo -u belaygate`). Pass
-`--config` or `--socket` if the defaults do not fit.
+`--config` or `--socket` if the defaults do not fit. Unix socket paths are limited to 107
+bytes; if the state directory path is long, set `admin_socket` in the config to a shorter path.
 
 A policy reload that fails to parse, or names a channel that is not configured, is
 rejected: the gateway keeps the previous policy and records `policy_rejected`.

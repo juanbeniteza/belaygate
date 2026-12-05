@@ -54,7 +54,16 @@ export function createAdminApp(options: AdminOptions): Hono {
   return app;
 }
 
+/** Longest unix socket path Linux accepts (sun_path is 108 bytes including the NUL). */
+const MAX_SOCKET_PATH = 107;
+
 export async function listenAdmin(app: Hono, socketPath: string): Promise<Server> {
+  if (Buffer.byteLength(socketPath) > MAX_SOCKET_PATH) {
+    throw new BelaygateError(
+      "ADMIN_SOCKET",
+      `admin socket path ${socketPath} is longer than ${MAX_SOCKET_PATH} bytes, the limit for unix sockets; set admin_socket in the config to a shorter path`,
+    );
+  }
   if (existsSync(socketPath)) {
     if (!lstatSync(socketPath).isSocket()) {
       throw new BelaygateError("ADMIN_SOCKET", `${socketPath} exists and is not a socket`);
@@ -62,13 +71,19 @@ export async function listenAdmin(app: Hono, socketPath: string): Promise<Server
     unlinkSync(socketPath); // stale socket from a previous run
   }
   const server = createServer(getRequestListener(app.fetch));
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(socketPath, () => {
-      server.off("error", reject);
-      resolve();
+  // Create the socket owner-only from the start, not just after the chmod below.
+  const umask = process.umask(0o177);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(socketPath, () => {
+        server.off("error", reject);
+        resolve();
+      });
     });
-  });
+  } finally {
+    process.umask(umask);
+  }
   chmodSync(socketPath, 0o600);
   return server;
 }
