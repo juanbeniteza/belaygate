@@ -1,6 +1,6 @@
 {
   "name": "@belaygate/fake-pve",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "A small, stateful fake of the Proxmox VE API for belaygate tests and local development.",
   "license": "Apache-2.0",
   "homepage": "https://github.com/juanbeniteza/belaygate#readme",
