@@ -37,6 +37,12 @@ describe("admin socket", () => {
     expect(await health.json()).toEqual({ ok: true });
   });
 
+  it("refuses socket paths longer than unix sockets allow", async () => {
+    await expect(
+      harness({ listen: true, extraConfig: `admin_socket: /tmp/${"x".repeat(120)}.sock\n` }),
+    ).rejects.toThrow(/set admin_socket/);
+  });
+
   it("explains when the gateway is not running", async () => {
     await expect(adminRequest("/nonexistent/belaygate.sock", "GET", "/pending")).rejects.toThrow(
       /Is belaygate running/,

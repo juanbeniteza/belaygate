@@ -25,6 +25,8 @@ export const configSchema = z.strictObject({
   policy: z.string().min(1),
   /** Holds the audit log, snapshot ledger, link signing key and admin socket. */
   state_dir: z.string().min(1),
+  /** Admin socket path. Default: <state_dir>/admin.sock. Unix socket paths are limited to 107 bytes. */
+  admin_socket: z.string().min(1).optional(),
   agents: z
     .array(
       z.strictObject({

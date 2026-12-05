@@ -175,7 +175,9 @@ export async function startGateway(options: StartOptions): Promise<RunningGatewa
     pruneSnapshots(gateway, ledger, adapters, audit, { ttlMs, keep: config.snapshots.keep, now });
 
   const app = createHttpApp({ gateway, agents: () => config.agents, linkKey, now });
-  const adminSocket = join(stateDir, "admin.sock");
+  const adminSocket = config.admin_socket
+    ? resolvePath(config.admin_socket)
+    : join(stateDir, "admin.sock");
 
   let httpServer: ReturnType<typeof serve> | undefined;
   let adminServer: Server | undefined;

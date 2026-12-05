@@ -35,7 +35,7 @@ Usage:
 
 Options:
   --config FILE   gateway config (default: $BELAYGATE_CONFIG or ./belaygate.yaml)
-  --socket PATH   admin socket (default: <state_dir>/admin.sock from the config)
+  --socket PATH   admin socket (default: admin_socket, or <state_dir>/admin.sock)
   --json          print JSON
 `;
 
@@ -58,7 +58,10 @@ async function main(argv: string[]): Promise<number> {
   const socket = () => {
     if (values.socket) return values.socket;
     const loaded = loadConfig(configPath());
-    return join(loaded.resolvePath(loaded.config.state_dir), "admin.sock");
+    const c = loaded.config;
+    return c.admin_socket
+      ? loaded.resolvePath(c.admin_socket)
+      : join(loaded.resolvePath(c.state_dir), "admin.sock");
   };
   const out = (data: unknown, text: () => string) =>
     console.log(values.json ? JSON.stringify(data, null, 2) : text());
