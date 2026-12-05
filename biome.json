@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/dist", "!**/coverage", "!pnpm-lock.yaml"]
+    "includes": ["**", "!**/dist", "!**/coverage", "!pnpm-lock.yaml", "!.changeset/*.md"]
   },
   "formatter": {
     "enabled": true,

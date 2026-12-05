@@ -1,5 +1,4 @@
 ---
-
 "@belaygate/core": minor
 "@belaygate/adapter-proxmox": minor
 ---
