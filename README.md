@@ -29,8 +29,8 @@ agent ─► belaygate ─► policy ─┬─ deny ─────────�
 
 ![Claude Code lists guests through belaygate, is refused on a critical guest, and changes memory after a human approves it](docs/demo.gif)
 
-*Claude Code on a fake cluster (`npx belaygate dev`): a refusal on a `critical` guest, and a
-change that waits for approval in the second terminal, then runs after a snapshot.*
+_Claude Code on a fake cluster (`npx belaygate dev`): a refusal on a `critical` guest, and a
+change that waits for approval in the second terminal, then runs after a snapshot._
 
 **What agents can do today:** read nodes, guests, storage, tasks and snapshots; start,
 shut down, stop and reboot guests; change a guest's memory, CPU cores, start-on-boot and
