@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -18,6 +18,7 @@ import { generateAgentToken } from "./auth.js";
 import { loadConfig } from "./config.js";
 import { startDev } from "./dev.js";
 import { startGateway } from "./runtime.js";
+import { VERSION } from "./version.js";
 
 const HELP = `belaygate - policy gateway between AI agents and Proxmox
 
@@ -36,9 +37,11 @@ Usage:
   belaygate audit verify FILE                check the audit log's hash chain
 
 Options:
-  --config FILE   gateway config (default: $BELAYGATE_CONFIG or ./belaygate.yaml)
+  --config FILE   gateway config (default: $BELAYGATE_CONFIG, ./belaygate.yaml, or
+                  /etc/belaygate/belaygate.yaml)
   --socket PATH   admin socket (default: admin_socket, or <state_dir>/admin.sock)
   --json          print JSON
+  --version       print the version
 `;
 
 async function main(argv: string[]): Promise<number> {
@@ -54,10 +57,15 @@ async function main(argv: string[]): Promise<number> {
       n: { type: "string", short: "n" },
       json: { type: "boolean" },
       help: { type: "boolean", short: "h" },
+      version: { type: "boolean", short: "v" },
     },
   });
   const [cmd, sub, ...rest] = positionals;
-  const configPath = () => values.config ?? process.env.BELAYGATE_CONFIG ?? "belaygate.yaml";
+  // --config, then $BELAYGATE_CONFIG, then ./belaygate.yaml, then the installer's location.
+  const configPath = () =>
+    values.config ??
+    process.env.BELAYGATE_CONFIG ??
+    (existsSync("belaygate.yaml") ? "belaygate.yaml" : "/etc/belaygate/belaygate.yaml");
   const socket = () => {
     if (values.socket) return values.socket;
     const loaded = loadConfig(configPath());
@@ -69,6 +77,10 @@ async function main(argv: string[]): Promise<number> {
   const out = (data: unknown, text: () => string) =>
     console.log(values.json ? JSON.stringify(data, null, 2) : text());
 
+  if (values.version || cmd === "version") {
+    console.log(`belaygate ${VERSION}`);
+    return 0;
+  }
   if (!cmd || values.help || cmd === "help") {
     console.log(HELP);
     return cmd ? 0 : 1;
