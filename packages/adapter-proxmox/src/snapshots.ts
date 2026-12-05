@@ -56,9 +56,11 @@ export function snapshotSupport(
   if (disks.length === 0) return { ok: false, reason: "guest has no disks" };
   for (const d of disks) {
     if (d.storage === "") {
+      // Proxmox refuses the whole snapshot when any mount point is a bind mount or device,
+      // even with backup=0 (checked on PVE 9.3).
       return {
         ok: false,
-        reason: `${d.key} is a host path or device, which snapshots cannot cover`,
+        reason: `${d.key} is a bind mount or device (${d.volume}); Proxmox cannot snapshot guests with those`,
       };
     }
     const st = storageTypes.get(d.storage);
@@ -133,13 +135,24 @@ export function createSnapshotProvider(
         undefined,
         signal,
       );
-      // Proxmox leaves the guest stopped after a rollback unless asked to start it.
+      // Proxmox leaves the guest stopped after a rollback. Its `start=1` option launches the
+      // start as a separate, untracked task after the rollback task has already reported OK
+      // (tens of seconds later on PVE 9.3, with API calls on the guest stalling meanwhile).
+      // Starting explicitly gives a task we can wait for.
       const upid = await client.post<string>(
         guestPath(g) + path`/snapshot/${name}/rollback`,
-        { start: status.status === "running" },
+        { start: false },
         signal,
       );
       await run(g.node, upid, signal);
+      if (status.status === "running") {
+        const startUpid = await client.post<string>(
+          `${guestPath(g)}/status/start`,
+          undefined,
+          signal,
+        );
+        await run(g.node, startUpid, signal);
+      }
     },
 
     async delete(target, name, signal) {

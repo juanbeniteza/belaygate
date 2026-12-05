@@ -118,9 +118,9 @@ describe("snapshotSupport", () => {
     [
       "qemu",
       { scsi0: "local-lvm:vm-1-disk-0", scsi1: "/dev/disk/by-id/ata-X" },
-      /host path or device/,
+      /bind mount or device/,
     ],
-    ["lxc", { rootfs: "local-lvm:vm-1-disk-0", mp0: "/mnt/host,mp=/data" }, /host path/],
+    ["lxc", { rootfs: "local-lvm:vm-1-disk-0", mp0: "/mnt/host,mp=/data" }, /bind mount/],
     ["qemu", { scsi0: "gone:vm-1-disk-0" }, /unknown storage "gone"/],
     ["qemu", { template: 1, scsi0: "local-lvm:base-1-disk-0" }, /templates/],
     ["lxc", { memory: 512 }, /no disks/],

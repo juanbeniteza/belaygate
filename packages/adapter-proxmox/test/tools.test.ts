@@ -223,7 +223,11 @@ describe("snapshot tools", () => {
     expect(g?.config.memory).toBe(512);
     // The guest was running, so it must be running after the rollback.
     expect(g?.status).toBe("running");
-    expect(fake.requests.find((r) => r.path.endsWith("/rollback"))?.body).toEqual({ start: "1" });
+    const writes = fake.requests
+      .filter((r) => r.method !== "GET")
+      .map((r) => r.path.split("/").slice(-2).join("/"));
+    expect(writes.slice(-2)).toEqual(["before-upgrade/rollback", "status/start"]);
+    expect(fake.requests.find((r) => r.path.endsWith("/rollback"))?.body).toEqual({ start: "0" });
 
     await run("pve.snapshot_delete", { vmid: 100, name: "before-upgrade" });
     expect(g?.snapshots).toEqual([]);
