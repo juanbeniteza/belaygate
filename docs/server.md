@@ -106,6 +106,22 @@ bytes; if the state directory path is long, set `admin_socket` in the config to 
 A policy reload that fails to parse, or names a channel that is not configured, is
 rejected: the gateway keeps the previous policy and records `policy_rejected`.
 
+### Agent tokens
+
+Each agent has its own token and name, so approvals and the audit log show who asked. To add
+one, run `belaygate agent-token --name NAME`, add the two lines it prints under `agents:` in
+`belaygate.yaml`, and restart the gateway (`systemctl restart belaygate`). Only the token's
+hash is stored, so a lost token cannot be shown again: make a new one.
+
+To revoke a token, delete its entry from `agents:` and restart. To replace one, do both.
+
+### Proxmox certificate changes
+
+With a pinned fingerprint, belaygate refuses to talk to Proxmox after the node's certificate
+changes (`server certificate does not match the pinned fingerprint`). Check the new one with
+`pvenode cert info` on the node, put it in `proxmox.fingerprint` and restart. A certificate
+from a CA the system trusts (for example ACME) is not pinned and needs nothing.
+
 ## What the gateway refuses to start with
 
 - A policy that is invalid, or writable by group or others.

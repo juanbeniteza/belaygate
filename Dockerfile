@@ -24,12 +24,16 @@ RUN pnpm build \
 
 FROM node:24.23.0-alpine3.25
 ENV NODE_ENV=production \
-    BELAYGATE_CONFIG=/etc/belaygate/belaygate.yaml
+    BELAYGATE_CONFIG=/etc/belaygate/belaygate.yaml \
+    BELAYGATE_CONTAINER=docker
 # The state directory must be private to the gateway user (belaygate refuses 0755).
 RUN mkdir -p /var/lib/belaygate /etc/belaygate \
  && chown node:node /var/lib/belaygate \
  && chmod 700 /var/lib/belaygate
 COPY --from=build /out /app
+# `docker exec belaygate belaygate pending` and the other CLI commands.
+RUN printf '#!/bin/sh\nexec node /app/dist/cli.js "$@"\n' > /usr/local/bin/belaygate \
+ && chmod 755 /usr/local/bin/belaygate
 USER node
 WORKDIR /var/lib/belaygate
 VOLUME ["/var/lib/belaygate"]

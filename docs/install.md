@@ -178,25 +178,55 @@ Back up `/etc/belaygate` and `/var/lib/belaygate`. The audit log (`audit.jsonl`)
 record of everything agents did; copy it somewhere the gateway cannot write if you want it
 to survive a compromised gateway.
 
+## Uninstall
+
+```sh
+systemctl disable --now belaygate
+rm -rf /opt/belaygate /usr/local/bin/belaygate /usr/bin/belaygate /etc/systemd/system/belaygate.service
+userdel belaygate
+```
+
+This leaves `/etc/belaygate` (config, token) and `/var/lib/belaygate` (audit log, state)
+for you to keep or delete. Also delete the Proxmox token: `pveum user token remove
+belaygate@pve gateway` on a node.
+
 ## Docker
 
 Images for amd64 and arm64 are published to `ghcr.io/juanbeniteza/belaygate`, tagged with
-the version and `latest`. The image runs as uid 1000 and expects the config in
-`/etc/belaygate` and state in a volume at `/var/lib/belaygate`:
+the version and `latest`. The image runs as uid 1000, reads its config from
+`/etc/belaygate` and keeps its state in a volume at `/var/lib/belaygate`.
+
+Make a folder for the config that uid 1000 can write, and run the setup in the image:
 
 ```sh
-docker run -d --name belaygate --restart unless-stopped -p 8787:8787 \
-  -v /etc/belaygate:/etc/belaygate:ro \
-  -v belaygate-state:/var/lib/belaygate \
-  ghcr.io/juanbeniteza/belaygate:0.1.0
-docker exec belaygate node /app/dist/cli.js pending
+mkdir -p /etc/belaygate && chown 1000:1000 /etc/belaygate
+docker run --rm -it -v /etc/belaygate:/etc/belaygate ghcr.io/juanbeniteza/belaygate init
 ```
 
-In the config, set `listen.host: 0.0.0.0` (the container's own interface) and limit who
-can reach the published port. The token file must be owned by uid 1000 with mode 0600,
-and the policy must not be writable by group or others.
+It asks the same questions as on a normal install, except the listen address: in the
+container belaygate listens on all interfaces, and it asks for the Docker host's address
+instead, for the connect command. At the end it prints the `docker run` command, pinned to
+its version, for example:
+
+```sh
+docker run -d --name belaygate --restart unless-stopped -p 192.0.2.10:8787:8787 \
+  -v /etc/belaygate:/etc/belaygate:ro -v belaygate-state:/var/lib/belaygate \
+  ghcr.io/juanbeniteza/belaygate:VERSION
+```
+
+Put an address in `-p` (as above) so the port is published only on your LAN or VPN, never on
+a public interface. Then use the CLI through `docker exec`:
+
+```sh
+docker exec belaygate belaygate pending
+docker exec belaygate belaygate approve <id>
+docker exec belaygate belaygate check
+```
+
+To update, pull the new image and run the same `docker run` command with the new tag. The
+state volume keeps pending approvals and the audit log.
 
 To try it without a cluster:
-`docker run --rm -p 8787:8787 ghcr.io/juanbeniteza/belaygate dev --host 0.0.0.0`.
-
-To build the image yourself: `docker build -t belaygate https://github.com/juanbeniteza/belaygate.git`.
+`docker run --rm -p 8787:8787 ghcr.io/juanbeniteza/belaygate dev --host 0.0.0.0`. It prints
+the commands to approve; run them with `docker exec` and the container's name or id
+(`docker ps` shows it).

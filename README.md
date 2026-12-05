@@ -16,8 +16,9 @@ like any other MCP server. The agent gets typed tools ("list guests", "reboot we
 - **Protected guests.** Guests you tag `critical` (DNS, VPN, password manager) cannot be
   touched, whatever the rules say.
 - **Human approval the agent cannot fake.** Risky calls wait until you approve them in a
-  terminal or with a tap on your phone.
-- **Snapshot before change**, and one call to undo the last change.
+  terminal, or with a tap on your phone through [ntfy](https://ntfy.sh).
+- **Snapshot before change**, and one call to roll the guest back to it (disk and config),
+  on storage where Proxmox can take snapshots.
 - **Tamper-evident audit log** of every request, decision and result.
 
 ```
@@ -26,8 +27,13 @@ agent ─► belaygate ─► policy ─┬─ deny ─────────�
                               └─ allow ────────────────────────────┴─► snapshot ─► Proxmox ─► audit
 ```
 
-> **Status: alpha.** It works and is tested, including against a real Proxmox VE 9
-> cluster. Expect rough edges, and start with a test guest.
+**What agents can do today:** read nodes, guests, storage, tasks and snapshots; start,
+shut down, stop and reboot guests; change a guest's memory, CPU cores, start-on-boot and
+notes; create, roll back and delete snapshots. They cannot create or delete guests, or
+change disks, networks or the nodes themselves. [All tools](docs/policy.md#proxmox-tools).
+
+> **Status: alpha.** It works and is tested against a real Proxmox VE 9 cluster (VE 8 is
+> untested). Expect rough edges, and start with a test guest.
 
 ## Try it in two minutes (no Proxmox needed)
 
@@ -62,8 +68,10 @@ No Node? `docker run --rm -p 8787:8787 ghcr.io/juanbeniteza/belaygate dev --host
 
 ## Install
 
-Run it on any machine that can reach your Proxmox API (port 8006) and that your agent can
-reach. Pick one:
+It runs on any Linux machine that can reach your Proxmox API (port 8006) and that your agent
+can reach. Best is a small VM or LXC container of its own: not on the Proxmox host, and not
+on the machine where the agent runs, so the agent can never read the Proxmox token or edit
+the policy. Pick one:
 
 ```sh
 # Linux, as a systemd service. Installs Node.js if needed and puts the config in /etc/belaygate.
@@ -78,8 +86,7 @@ docker pull ghcr.io/juanbeniteza/belaygate
 
 ## Set up
 
-**1. Make a Proxmox API token.** On a Proxmox node, this creates a read-only one to start
-with:
+**1. Make a Proxmox API token.** On a Proxmox node:
 
 ```sh
 pveum user add belaygate@pve
@@ -87,31 +94,40 @@ pveum user token add belaygate@pve gateway --privsep 0   # copy the secret it pr
 pveum acl modify / --users belaygate@pve --roles PVEAuditor
 ```
 
-To let the agent change guests later, see the [token guide](docs/proxmox-token.md).
+This token can **read everything and change nothing**. If you approve a change, Proxmox
+refuses it (`403`). That is a safe way to start. When you want the agent to change guests,
+[give the same user rights on a pool of guests](docs/proxmox-token.md#allow-changes).
 
-**2. Run the setup** on the machine where belaygate runs (as root if you used the install
-script):
+**2. Protect what matters.** In the Proxmox UI, add the tag `critical` to guests the agent
+must never change: DNS, VPN, password manager, the machine your agent runs on, and the one
+belaygate runs on. belaygate refuses every change to them, whatever the rules say.
+
+**3. Run the setup** on the belaygate machine (as root if you used the install script):
 
 ```sh
 belaygate init
 ```
 
-It asks for the Proxmox address and the token, checks the certificate and the token, and
-writes the config. At the end it prints the command to connect your agent, and which of
-your guests Proxmox can snapshot (and why not, for the others).
+It asks for the Proxmox address, shows its certificate fingerprint (check that it matches
+`pvenode cert info` on the node), asks for the token, and checks that Proxmox accepts it.
+Then it writes `belaygate.yaml`, `pve.token` and `policy.yaml` (to `/etc/belaygate` as root,
+otherwise to the current folder) and prints the command to connect your agent. It also
+lists which of your guests Proxmox cannot snapshot, and why.
 
-**3. Start it:**
+With Docker, run `init` in the image and it prints the `docker run` command; see
+[Docker](docs/install.md#docker).
+
+**4. Start it:**
 
 ```sh
 systemctl enable --now belaygate   # if you used the install script
 belaygate serve                    # otherwise
 ```
 
-With Docker, see [running the image](docs/install.md#docker). If something is wrong,
-belaygate refuses to start and says what to fix. `belaygate check` tests the setup at any
-time.
+If something is wrong, belaygate refuses to start and says what to fix. `belaygate check`
+tests the setup at any time.
 
-**4. Connect your agent** with the command `init` printed. It looks like this:
+**5. Connect your agent** with the command `init` printed. It looks like this:
 
 ```sh
 # Claude Code
@@ -126,29 +142,34 @@ url = "http://192.168.1.50:8787/mcp"
 bearer_token_env_var = "BELAYGATE_TOKEN"
 ```
 
-Now ask your agent to check your Proxmox.
+Any MCP client that can send a bearer header works the same way. For
+[Executor](https://executor.sh), use the [belaygate app](integrations/executor).
+Now ask your agent to list your Proxmox guests.
 
-**5. Approve changes.** The policy `init` wrote (`policy.yaml`) lets the agent read
-everything and asks you before any change. When it asks, approve on the belaygate machine:
+**6. Approve changes.** The starter `policy.yaml` lets the agent read everything, start
+guests and take snapshots on its own. It asks you before shutdown, stop, reboot (except
+guests tagged `dev`), config changes and rollbacks, takes a snapshot before config changes,
+and refuses anything else. When the agent asks, approve on the belaygate machine as root:
 
 ```sh
 belaygate pending
 belaygate approve <id>    # or: belaygate deny <id>
 ```
 
-You can also approve from your phone with
-[ntfy](docs/getting-started.md#9-optional-approve-from-your-phone). To change what needs
-approval, edit `policy.yaml` ([policy reference](docs/policy.md)).
+With Docker, prefix them with `docker exec belaygate`. You can also approve from your phone
+with [ntfy](docs/getting-started.md#9-optional-approve-from-your-phone). To change what needs
+approval, edit `policy.yaml` ([policy reference](docs/policy.md)) and run `belaygate reload`.
 
 ## Documentation
 
-| Read this                                      | When                                                            |
-| ---------------------------------------------- | --------------------------------------------------------------- |
-| [Getting started](docs/getting-started.md)     | You are new: concepts, the dev walkthrough, each step           |
-| [Install in an LXC container](docs/install.md) | Step-by-step install, by hand or with the installer, and Docker |
-| [Proxmox token](docs/proxmox-token.md)         | Creating a least-privilege token                                |
-| [Policy reference](docs/policy.md)             | Writing rules, tools and risk levels                            |
-| [Running the gateway](docs/server.md)          | Config, approvals, snapshots, operating it                      |
+| Read this                                                  | When                                                            |
+| ---------------------------------------------------------- | --------------------------------------------------------------- |
+| [Getting started](docs/getting-started.md)                 | You are new: concepts, the dev walkthrough, each step           |
+| [Install in an LXC container](docs/install.md)             | Step-by-step install, by hand or with the installer, and Docker |
+| [Proxmox token](docs/proxmox-token.md)                     | Creating a least-privilege token                                |
+| [Policy reference](docs/policy.md)                         | Writing rules, tools and risk levels                            |
+| [Running the gateway](docs/server.md)                      | Config, approvals, snapshots, operating it                      |
+| [Troubleshooting](docs/getting-started.md#troubleshooting) | A call is refused, a `403`, the gateway will not start          |
 
 ## A policy
 

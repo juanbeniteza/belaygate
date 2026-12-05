@@ -141,7 +141,8 @@ everything**, but can **change only guests in one pool**. Keep critical guests o
 pool. Then even a mistake in your policy cannot touch them, because Proxmox itself refuses.
 
 Keep the token ID and secret at hand for step 4. To start read-only, the three commands in
-the [README](../README.md#set-up) are enough.
+the [README](../README.md#set-up) are enough: the agent can then look at everything but
+change nothing, even if you approve. [Allow changes](proxmox-token.md#allow-changes) later.
 
 ### 3. Tag your guests
 
@@ -167,8 +168,10 @@ the agent and prints it once, with the command to connect. Run as root it uses
 
 ### 5. Adjust the policy
 
-The example policy lets agents read everything, asks you before power and config changes,
-takes a snapshot before config changes, and never touches guests tagged `critical`. Read
+The example policy lets agents read everything, start guests and take snapshots on their
+own. It asks you before shutdown, stop, reboot (except guests tagged `dev`), config changes
+and rollbacks, takes a snapshot before config changes, refuses everything else, and never
+touches guests tagged `critical`. Read
 [Writing your policy](#writing-your-policy) below to change it, then check it:
 
 ```sh
@@ -298,8 +301,9 @@ policy and says why.
 | Check nobody edited the audit log | `belaygate audit verify /var/lib/belaygate/audit.jsonl` |
 | Apply a policy change             | `belaygate reload`                                      |
 
-Run these as the gateway user, on the gateway host, with `--config` if the config is not
-in the current folder (or set `BELAYGATE_CONFIG`).
+Run these on the gateway host as root (or as the user that runs the gateway). They find
+`/etc/belaygate/belaygate.yaml` or `./belaygate.yaml` by themselves; otherwise pass
+`--config`. With Docker, prefix them with `docker exec belaygate`.
 
 Before you approve, read the request. It shows the guest by name and id, the operation, the
 agent and the rule. Approve only what you would have done yourself.
@@ -325,6 +329,11 @@ Ceph or qcow2 storage, or write a rule without `snapshot: before` for it.
 
 **`APPROVAL_LOST`.** The gateway no longer knows the call behind an approval (for example
 after the state directory was reset). Ask the agent to try again.
+
+**`server certificate does not match the pinned fingerprint`.** The Proxmox node has a new
+certificate, for example after a renewal or `pvecm updatecerts`. Check the new fingerprint
+with `pvenode cert info` on the node, put it in `proxmox.fingerprint` in `belaygate.yaml`,
+and restart the gateway.
 
 **The gateway will not start.** Read the message: it names the file and the `chmod` to run
 for permission problems. If it says the audit log failed verification, someone or

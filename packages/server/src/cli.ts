@@ -102,12 +102,16 @@ async function main(argv: string[]): Promise<number> {
   switch (cmd) {
     case "init": {
       const root = process.getuid?.() === 0;
-      const dir = values.dir ?? (root ? DEFAULT_CONFIG_DIR : process.cwd());
-      const serviceUser = root ? lookupUser("belaygate") : undefined;
-      const instance = initInstance(dir, {
-        serviceUser: serviceUser !== undefined,
-        dirGiven: values.dir !== undefined,
-      });
+      // The Docker image sets BELAYGATE_CONTAINER=docker.
+      const container = process.env.BELAYGATE_CONTAINER === "docker";
+      const dir = values.dir ?? (root || container ? DEFAULT_CONFIG_DIR : process.cwd());
+      const serviceUser = root && !container ? lookupUser("belaygate") : undefined;
+      const instance = container
+        ? { name: "belaygate", start: [], configFlag: "" }
+        : initInstance(dir, {
+            serviceUser: serviceUser !== undefined,
+            dirGiven: values.dir !== undefined,
+          });
       const prompter = new TerminalPrompter();
       let r: Awaited<ReturnType<typeof runInit>>;
       try {
@@ -117,22 +121,38 @@ async function main(argv: string[]): Promise<number> {
           ...(values.force && { force: true }),
           policyTemplate: examplePolicy(),
           ...(serviceUser && { serviceUser }),
-          ...(instance.stateDir !== undefined && { stateDir: instance.stateDir }),
+          ...("stateDir" in instance &&
+            instance.stateDir !== undefined && { stateDir: instance.stateDir }),
+          ...(container && { container: true }),
         });
       } finally {
         prompter.close();
       }
       const { name, configFlag } = instance;
+      const port = new URL(r.mcpUrl).port;
+      const start = container
+        ? [
+            `docker run -d --name belaygate --restart unless-stopped -p ${port}:${port} \\`,
+            "    -v /etc/belaygate:/etc/belaygate:ro -v belaygate-state:/var/lib/belaygate \\",
+            `    ghcr.io/juanbeniteza/belaygate:${VERSION}`,
+            "(use the folder you mounted for init in place of the first /etc/belaygate, and add",
+            " an address to -p, such as -p 192.0.2.10:8787:8787, to publish only on your LAN)",
+          ]
+        : instance.start;
+      const self = container ? "docker exec belaygate belaygate" : "belaygate";
+      const policyText = r.wrotePolicy
+        ? "The starter policy lets the agent read everything, start guests and take snapshots. It asks\nyou before shutdown, stop, reboot (except guests tagged dev), config changes and rollbacks,\nand never changes guests tagged critical. Edit policy.yaml to change that."
+        : "Kept your policy.yaml.";
       const env =
         name === "belaygate"
           ? "BELAYGATE_TOKEN"
           : `${name.toUpperCase().replace(/[^A-Z0-9]/g, "_")}_TOKEN`;
       console.log(`
 Done. Wrote ${r.configPath}, pve.token${r.wrotePolicy ? " and policy.yaml" : " (kept your policy.yaml)"} in ${r.dir}.
-The policy lets the agent read everything and asks you before any change. Edit policy.yaml to change that.
+${policyText}
 
 Start belaygate:
-${instance.start.map((c) => `  ${c}`).join("\n")}
+${start.map((c) => `  ${c}`).join("\n")}
 
 Connect your agent. This token is shown only once:
 
@@ -146,8 +166,8 @@ Connect your agent. This token is shown only once:
 
 ${formatSnapshotReport(r.report.guests)}
 
-Approve requests with: belaygate pending${configFlag}
-Check the setup again at any time: belaygate check${configFlag}`);
+Approve requests with: ${self} pending${configFlag}
+Check the setup again at any time: ${self} check${configFlag}`);
       return 0;
     }
 

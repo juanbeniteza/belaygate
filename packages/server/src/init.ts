@@ -47,6 +47,12 @@ export interface InitOptions {
   stateDir?: string;
   /** Addresses offered as the listen address. Default: this machine's IPv4 addresses. */
   addresses?: string[];
+  /**
+   * Running in the Docker image: listen on all of the container's interfaces (Docker's `-p`
+   * decides who can reach it), keep state in the image's volume, and ask for the Docker
+   * host's address for the connect commands instead.
+   */
+  container?: boolean;
   probe?: (url: URL) => Promise<CertProbe>;
   client?: (options: PveClientOptions) => PveClient;
 }
@@ -64,6 +70,24 @@ export interface InitResult {
 
 const TOKEN_ID = /^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+![A-Za-z][A-Za-z0-9._-]*$/;
 const AGENT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const HOST_NAME =
+  /^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,62}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,62}[A-Za-z0-9])?)*$/;
+
+function askListenAddress(p: Prompter, addresses: readonly string[]): Promise<string> {
+  p.say(
+    "\nbelaygate listens on an address of this machine. Your agent connects to it, so pick one\nit can reach (LAN or VPN, never a public address).",
+  );
+  if (addresses.length > 0) p.say(`This machine has: ${addresses.join(", ")}`);
+  return askUntil(
+    p,
+    () => p.ask("Listen address", addresses[0] ?? "127.0.0.1"),
+    (a) => {
+      const h = a.trim();
+      if (isIP(h) === 0) throw new BelaygateError("INIT_INPUT", "enter an IP address");
+      return h;
+    },
+  );
+}
 const PLACEHOLDER_HASH = /token_sha256:\s*"?0{64}"?/;
 
 /** Accepts `10.0.0.5`, `pve.lan`, `pve.lan:8006` or a full https URL; defaults to port 8006. */
@@ -246,20 +270,29 @@ To let the agent change guests later, see docs/proxmox-token.md.
   }
 
   // 3. Where agents connect, and the agent's name.
-  const addresses = options.addresses ?? localAddresses();
-  p.say(
-    "\nbelaygate listens on an address of this machine. Your agent connects to it, so pick one\nit can reach (LAN or VPN, never a public address).",
-  );
-  if (addresses.length > 0) p.say(`This machine has: ${addresses.join(", ")}`);
-  const host = await askUntil(
-    p,
-    () => p.ask("Listen address", addresses[0] ?? "127.0.0.1"),
-    (a) => {
-      const h = a.trim();
-      if (isIP(h) === 0) throw new BelaygateError("INIT_INPUT", "enter an IP address");
-      return h;
-    },
-  );
+  let host: string;
+  let publicHost: string;
+  if (options.container) {
+    host = "0.0.0.0";
+    p.say(
+      "\nIn the container, belaygate listens on all interfaces; `docker run -p` decides who can\nreach it. Publish the port only on a LAN or VPN address, never a public one.",
+    );
+    publicHost = await askUntil(
+      p,
+      () => p.ask("Address of the Docker host, for the agent to connect to"),
+      (a) => {
+        const h = a.trim().replace(/^\[|\]$/g, "");
+        if (isIP(h) === 0 && !HOST_NAME.test(h)) {
+          throw new BelaygateError("INIT_INPUT", "enter an IP address or host name");
+        }
+        return h;
+      },
+    );
+  } else {
+    host = await askListenAddress(p, options.addresses ?? localAddresses());
+    publicHost = host;
+  }
+
   const port = await askUntil(
     p,
     () => p.ask("Port", "8787"),
@@ -285,7 +318,7 @@ To let the agent change guests later, see docs/proxmox-token.md.
 
   // 4. Write the files.
   const user = options.serviceUser;
-  const stateDir = options.stateDir ?? (user ? "/var/lib/belaygate" : "state");
+  const stateDir = options.stateDir ?? (user || options.container ? "/var/lib/belaygate" : "state");
   const tokenPath = join(dir, "pve.token");
   const policyPath = join(dir, "policy.yaml");
   const agent = generateAgentToken();
@@ -320,7 +353,7 @@ To let the agent change guests later, see docs/proxmox-token.md.
     configPath,
     agentToken: agent.token,
     agentName,
-    mcpUrl: `http://${isIP(host) === 6 ? `[${host}]` : host}:${port}/mcp`,
+    mcpUrl: `http://${isIP(publicHost) === 6 ? `[${publicHost}]` : publicHost}:${port}/mcp`,
     report,
     wrotePolicy,
   };

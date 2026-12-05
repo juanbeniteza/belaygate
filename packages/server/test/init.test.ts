@@ -148,6 +148,19 @@ describe("belaygate init", () => {
     expect(result.report.guests).toHaveLength(9);
   });
 
+  it("in a container, listens on all interfaces and asks for the Docker host's address", async () => {
+    const dir = tempDir();
+    const script = answers({ host: "not a host!" });
+    script.splice(5, 0, "gateway.example.internal"); // the retry after the invalid answer
+    const { result, asked } = await init(dir, script, { container: true });
+    expect(asked.some((q) => q.startsWith("Listen address"))).toBe(false);
+    expect(asked.filter((q) => q.startsWith("Address of the Docker host"))).toHaveLength(2);
+    const loaded = loadConfig(result.configPath);
+    expect(loaded.config.listen.host).toBe("0.0.0.0");
+    expect(loaded.config.state_dir).toBe("/var/lib/belaygate");
+    expect(result.mcpUrl).toBe("http://gateway.example.internal:8787/mcp");
+  });
+
   it("never shows the token secret", async () => {
     const { out } = await init(tempDir(), answers());
     expect(out.join("\n")).not.toContain(TEST_TOKEN_SECRET);
