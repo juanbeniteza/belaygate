@@ -1,5 +1,14 @@
 # belaygate
 
+## 0.1.2
+
+### Patch Changes
+
+- 63959fd: `belaygate dev` started with `npx` prints approval commands that start with `npx belaygate`.
+- @belaygate/adapter-proxmox@0.1.2
+  - @belaygate/core@0.1.2
+  - @belaygate/fake-pve@0.1.2
+
 ## 0.1.1
 
 ### Patch Changes

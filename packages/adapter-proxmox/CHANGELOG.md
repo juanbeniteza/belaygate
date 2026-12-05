@@ -1,5 +1,11 @@
 # @belaygate/adapter-proxmox
 
+## 0.1.2
+
+### Patch Changes
+
+- @belaygate/core@0.1.2
+
 ## 0.1.1
 
 ### Patch Changes
