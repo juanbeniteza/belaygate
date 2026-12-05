@@ -3,7 +3,7 @@
 ## Try it without a cluster
 
 ```sh
-npx belaygate dev
+npx belaygate dev   # before the npm release: node packages/server/dist/cli.js dev
 ```
 
 This starts a complete gateway against an in-process fake Proxmox cluster, with a
