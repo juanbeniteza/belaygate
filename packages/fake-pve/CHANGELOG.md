@@ -1,5 +1,9 @@
 # @belaygate/fake-pve
 
+## 0.1.1
+
+No changes in this release.
+
 ## 0.1.0
 
 ### Minor Changes

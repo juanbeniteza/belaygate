@@ -1,5 +1,15 @@
 # belaygate
 
+## 0.1.1
+
+### Patch Changes
+
+- 37b67c1: Packages are now published from CI with npm trusted publishing and carry provenance. The npm
+  README links to the installer and the Docker image.
+- @belaygate/adapter-proxmox@0.1.1
+  - @belaygate/core@0.1.1
+  - @belaygate/fake-pve@0.1.1
+
 ## 0.1.0
 
 ### Minor Changes
