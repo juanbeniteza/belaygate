@@ -24,11 +24,16 @@ instead of a root shell. Every call goes through a written policy:
 ## Try it
 
 ```sh
-npx belaygate dev
+git clone https://github.com/juanbeniteza/belaygate.git && cd belaygate
+corepack enable && pnpm install && pnpm build
+node packages/server/dist/cli.js dev
 ```
 
 This runs the gateway against a built-in fake Proxmox cluster and prints the command to
-connect Claude Code. Then see [Running the gateway](docs/server.md) for a real setup.
+connect Claude Code. (Once released on npm: `npx belaygate dev`.)
+
+New to this? Read **[Getting started](docs/getting-started.md)**: what belaygate does, how
+to think about it, and a step-by-step setup. Reference: [Running the gateway](docs/server.md).
 
 ## How a call flows
 
