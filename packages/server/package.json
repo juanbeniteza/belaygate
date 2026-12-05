@@ -1,6 +1,6 @@
 {
   "name": "belaygate",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "MCP gateway that lets AI agents operate Proxmox under a written policy: deny by default, protected guests, human approval, snapshot before change, hash-chained audit log.",
   "license": "Apache-2.0",
   "keywords": [

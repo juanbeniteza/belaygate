@@ -1,0 +1,39 @@
+# belaygate
+
+## 0.1.0
+
+### Minor Changes
+
+- 1e9c762: Close gaps found after the first live run: `gate_plan` is now checked by the policy as a
+  read of the planned call's targets; refusals name targets by id only; pending approvals,
+  their calls and results are saved in `approvals.json` and survive restarts; reads write a
+  single audit record and withhold the result if it cannot be written; `pve_snapshot_delete`
+  refuses gateway (`belay-*`) snapshots.
+- e436d78: Add `install.sh`, a one-line installer for Linux servers (Node.js from nodejs.org with a
+  checksum check if needed, belaygate in /opt/belaygate, user, example config, systemd unit;
+  re-run to upgrade). Add `belaygate --version`. The npm package now ships the example config,
+  policy and systemd unit in `share/`. The CLI falls back to /etc/belaygate/belaygate.yaml
+  when no config is given and there is none in the current folder.
+- 3ef5fa4: Add the `belaygate` MCP server: streamable HTTP endpoint with per-agent bearer tokens,
+  the policy pipeline (deny, ask with CLI or ntfy approval, snapshot before change),
+  `gate_plan`, `gate_await`, `gate_rollback_last` and `gate_audit_query`, a hash-chained
+  JSONL audit log, snapshot pruning, an admin socket, policy hot reload, and the CLI
+  (`serve`, `dev`, `agent-token`, `policy check|test`, `approve`, `deny`, `audit`).
+  Adapters can now re-read a target from live data with `resolveTarget`.
+- add03c2: Packaging for the first release: Docker image, hardened systemd unit, LXC install guide,
+  `belaygate policy schema` and `docs/policy.schema.json` for editor completion,
+  `belaygate dev --host`, publish metadata and licenses in every package. Example config and
+  policy now work as copied (quoted token hash, `cli` approvals only), and an unquoted
+  `token_sha256` gets a clear error.
+
+### Patch Changes
+
+- 7e504dc: Add the `admin_socket` config option and explain, instead of failing with EINVAL, when the
+  admin socket path is longer than unix sockets allow. The socket is now created owner-only.
+- Updated dependencies [1e9c762]
+- Updated dependencies [3ef5fa4]
+- Updated dependencies [add03c2]
+- Updated dependencies [e99937f]
+  - @belaygate/adapter-proxmox@0.1.0
+  - @belaygate/core@0.1.0
+  - @belaygate/fake-pve@0.1.0
