@@ -7,7 +7,6 @@ import {
   ApprovalBroker,
   AuditLog,
   BelaygateError,
-  MemoryApprovalStore,
   Policy,
   type ProviderAdapter,
   parseDuration,
@@ -16,6 +15,7 @@ import {
 import { serve } from "@hono/node-server";
 import type { Hono } from "hono";
 import { createAdminApp, listenAdmin } from "./admin.js";
+import { ApprovalState } from "./approval-state.js";
 import { type ApprovalChannel, cliChannel, ntfyChannel } from "./channels.js";
 import {
   checkPolicyPermissions,
@@ -121,7 +121,9 @@ export async function startGateway(options: StartOptions): Promise<RunningGatewa
     );
   }
 
-  const broker = new ApprovalBroker(new MemoryApprovalStore(), { now });
+  // Pending approvals survive restarts.
+  const approvalState = new ApprovalState(join(stateDir, "approvals.json"), now);
+  const broker = new ApprovalBroker(approvalState, { now });
   const gateway = new Gateway({
     adapters,
     policy: () => current.policy,
@@ -130,6 +132,7 @@ export async function startGateway(options: StartOptions): Promise<RunningGatewa
     broker,
     channels,
     ledger,
+    state: approvalState,
     now,
   });
 
@@ -198,7 +201,6 @@ export async function startGateway(options: StartOptions): Promise<RunningGatewa
       httpServer = s;
     });
     const tick = () => {
-      gateway.forgetSettled(24 * HOUR);
       prune()
         .then((r) => {
           if (r.deleted.length > 0) log(`pruned ${r.deleted.length} gateway snapshot(s)`);

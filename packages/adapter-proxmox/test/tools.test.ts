@@ -250,6 +250,12 @@ describe("snapshot tools", () => {
       /reserved/,
     );
     expect(() => t.input.parse({ vmid: 101, name: "../x" })).toThrow();
+    // Agents cannot delete the gateway's undo points either.
+    const del = getTool(adapter, "pve_snapshot_delete");
+    expect(() => del.input.parse({ vmid: 101, name: `${GATEWAY_SNAPSHOT_PREFIX}x` })).toThrow(
+      /managed by the gateway/,
+    );
+    expect(del.input.parse({ vmid: 101, name: "mine" })).toEqual({ vmid: 101, name: "mine" });
   });
 
   it("refuses guests whose storage cannot snapshot, before calling Proxmox", async () => {

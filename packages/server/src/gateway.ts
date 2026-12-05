@@ -17,6 +17,7 @@ import {
   type Target,
 } from "@belaygate/core";
 import * as z from "zod";
+import { ApprovalState } from "./approval-state.js";
 import type { ApprovalChannel } from "./channels.js";
 import { type SnapshotLedger, targetKeyOf } from "./storage.js";
 
@@ -45,18 +46,12 @@ export interface GatewayOptions {
   broker: ApprovalBroker;
   channels: ApprovalChannel[];
   ledger: SnapshotLedger;
+  /** Pending calls and results of approvals. Use the same object as the broker's store. */
+  state?: ApprovalState;
   /** Longest a single `gate_await` call blocks. Default 45 s (under common client timeouts). */
   awaitMaxMs?: number;
   awaitPollMs?: number;
   now?: () => number;
-}
-
-interface PendingCall {
-  createdAt: number;
-  agent: string;
-  tool: Tool;
-  args: unknown;
-  action: ResolvedAction;
 }
 
 /** A tool as the gateway sees it: an adapter tool or a built-in gate tool. */
@@ -88,13 +83,13 @@ export const GATEWAY_SNAPSHOT_PREFIX = "belay-";
  *     deny  -> audit, refuse
  *     ask   -> create approval, notify, return pending (gate_await resumes it)
  *     allow -> snapshot if required -> audit "started" -> execute -> audit result
+ *              (reads: execute -> audit, and the result is withheld if the audit fails)
  *
  * Every failure before execution stops the call (fail closed).
  */
 export class Gateway {
   private readonly tools = new Map<string, Tool>();
-  private readonly pending = new Map<string, PendingCall>();
-  private readonly results = new Map<string, { at: number; outcome: Outcome }>();
+  private readonly state: ApprovalState;
   private readonly locks = new Map<string, Promise<void>>();
   private readonly inflight = new Map<string, Promise<Outcome>>();
   private readonly opts: GatewayOptions;
@@ -103,6 +98,7 @@ export class Gateway {
   constructor(options: GatewayOptions) {
     this.opts = options;
     this.now = options.now ?? Date.now;
+    this.state = options.state ?? new ApprovalState(undefined, this.now);
     for (const adapter of options.adapters) {
       for (const t of adapter.tools) this.register(fromAdapter(adapter, t));
     }
@@ -205,7 +201,7 @@ export class Gateway {
     if (evaluation.decision === "deny") {
       const audited = await this.auditOrFail({ ...base, result: "denied" });
       if (audited) return audited;
-      return fail("DENIED", `Refused by policy. ${evaluation.explanation}`);
+      return fail("DENIED", denial(evaluation));
     }
 
     if (evaluation.decision === "ask") {
@@ -255,13 +251,6 @@ export class Gateway {
     }
   }
 
-  /** Drops in-memory state for approvals that can no longer run. */
-  forgetSettled(olderThanMs: number): void {
-    const cutoff = this.now() - olderThanMs;
-    for (const [id, p] of this.pending) if (p.createdAt < cutoff) this.pending.delete(id);
-    for (const [id, r] of this.results) if (r.at < cutoff) this.results.delete(id);
-  }
-
   // --- pipeline steps -------------------------------------------------------------------
 
   private async requestApproval(
@@ -284,18 +273,28 @@ export class Gateway {
       );
     }
 
-    const req = await this.opts.broker.create({
-      agent,
-      tool: tool.name,
-      risk: tool.risk,
-      targets: action.targets,
-      argsHash: hashArgs({ tool: tool.name, args }),
-      summary: action.summary,
-      rule: evaluation.rule,
-      channels,
-      outOfBandOnly: approval.outOfBandOnly,
-      expiresMs: approval.expiresMs,
-    });
+    let req: ApprovalRequest;
+    try {
+      req = await this.opts.broker.create({
+        agent,
+        tool: tool.name,
+        risk: tool.risk,
+        targets: action.targets,
+        argsHash: hashArgs({ tool: tool.name, args }),
+        summary: action.summary,
+        rule: evaluation.rule,
+        channels,
+        outOfBandOnly: approval.outOfBandOnly,
+        expiresMs: approval.expiresMs,
+      });
+    } catch (err) {
+      return failFrom(err);
+    }
+    try {
+      this.state.putCall(req.id, { createdAt: this.now(), agent, tool: tool.name, args, action });
+    } catch (err) {
+      return failFrom(err);
+    }
     const audited = await this.auditOrFail({
       ...base,
       event: "approval_created",
@@ -303,7 +302,6 @@ export class Gateway {
       approval_id: req.id,
     });
     if (audited) return audited;
-    this.pending.set(req.id, { createdAt: this.now(), agent, tool, args, action });
 
     const notified: string[] = [];
     for (const ch of this.opts.channels) {
@@ -374,11 +372,14 @@ export class Gateway {
       }
 
       // The intent is on disk before anything changes. If this write fails, nothing runs.
-      const audited = await this.auditOrFail({
-        ...base,
-        ...(snapshots.length > 0 && { snapshot: snapshots }),
-      });
-      if (audited) return audited;
+      // Reads change nothing, so they get one record, written before the result is returned.
+      if (tool.risk !== "read" || snapshots.length > 0) {
+        const audited = await this.auditOrFail({
+          ...base,
+          ...(snapshots.length > 0 && { snapshot: snapshots }),
+        });
+        if (audited) return audited;
+      }
 
       let data: unknown;
       try {
@@ -405,10 +406,12 @@ export class Gateway {
         duration_ms: this.now() - started,
       });
       if (done) {
-        return {
-          ...done,
-          message: `The action ran, but recording its result failed: ${done.message}`,
-        };
+        return tool.risk === "read"
+          ? { ...done, message: `Result withheld: it could not be recorded (${done.message})` }
+          : {
+              ...done,
+              message: `The action ran, but recording its result failed: ${done.message}`,
+            };
       }
       return {
         ok: true,
@@ -478,26 +481,23 @@ export class Gateway {
         name: "gate_plan",
         title: "Dry run",
         description:
-          "Show what the policy would decide for a tool call, whether approval is needed and whether a required snapshot can be taken. Changes nothing.",
+          "Show what the policy would decide for a tool call, whether approval is needed and whether a required snapshot can be taken. Changes nothing. Checked by the policy as a read of the call's targets.",
         risk: "read",
-        bypassPolicy: true,
         input: z.strictObject({
           tool: z.string().min(1).describe("Tool name, e.g. pve_guest_stop"),
           arguments: z.record(z.string(), z.unknown()).default({}),
         }),
-        describe: async () => ({ targets: [], summary: "" }),
-        async execute(raw, _a, agent, signal) {
-          const { tool: name, arguments: args } = raw as { tool: string; arguments: unknown };
-          const tool = gw.tools.get(name);
-          if (!tool || tool.bypassPolicy)
-            throw new BelaygateError("UNKNOWN_TOOL", `no policy-controlled tool named ${name}`);
-          const parsed = tool.input.safeParse(args);
-          if (!parsed.success)
-            throw new BelaygateError("INVALID_ARGUMENTS", z.prettifyError(parsed.error));
-          const action = await tool.describe(parsed.data, agent, signal);
+        // The plan's targets are the planned call's targets, so the policy decides whether
+        // this agent may even look at them (gate_plan is a read of those guests).
+        async describe(raw, agent, signal) {
+          const { tool, args } = gw.planned(raw);
+          return tool.describe(args, agent, signal);
+        },
+        async execute(raw, action, agent, signal) {
+          const { tool } = gw.planned(raw);
           const ev = gw.opts
             .policy()
-            .evaluate({ agent, tool: name, risk: tool.risk, targets: action.targets });
+            .evaluate({ agent, tool: tool.name, risk: tool.risk, targets: action.targets });
           const snapshots = [];
           for (const t of ev.decision === "deny" ? [] : ev.snapshotTargets) {
             const provider = gw.opts.adapters.find((a) => a.id === t.provider)?.snapshots;
@@ -511,7 +511,7 @@ export class Gateway {
             });
           }
           return {
-            tool: name,
+            tool: tool.name,
             summary: action.summary,
             risk: tool.risk,
             decision: ev.decision,
@@ -644,7 +644,7 @@ export class Gateway {
   ): Promise<unknown> {
     const deadline = this.now() + waitMs;
     for (;;) {
-      const cached = this.results.get(id);
+      const cached = this.state.getResult(id);
       let req: ApprovalRequest;
       try {
         req = await this.opts.broker.get(id);
@@ -657,13 +657,13 @@ export class Gateway {
       if (cached) return unwrap(cached.outcome);
       switch (req.status) {
         case "denied":
-          this.pending.delete(id);
+          this.state.deleteCall(id);
           throw new BelaygateError(
             "APPROVAL_DENIED",
             `A human denied this request (${req.summary}).`,
           );
         case "expired":
-          this.pending.delete(id);
+          this.state.deleteCall(id);
           throw new BelaygateError(
             "APPROVAL_EXPIRED",
             "Nobody approved this request in time. Ask again if it is still needed.",
@@ -702,16 +702,18 @@ export class Gateway {
     req: ApprovalRequest,
     signal?: AbortSignal,
   ): Promise<Outcome> {
-    const p = this.pending.get(req.id);
-    if (!p) {
-      return fail("APPROVAL_LOST", "The gateway restarted after this request was made; ask again.");
+    const stored = this.state.getCall(req.id);
+    const tool = stored && this.tools.get(stored.tool);
+    if (!stored || !tool) {
+      return fail("APPROVAL_LOST", "The call for this approval is no longer known; ask again.");
     }
+    const p = { ...stored, tool };
     // Single use, bound to the exact arguments that were approved.
     await this.opts.broker.consume(req.id, {
       agent,
       argsHash: hashArgs({ tool: p.tool.name, args: p.args }),
     });
-    this.pending.delete(req.id);
+    this.state.deleteCall(req.id);
 
     let outcome: Outcome;
     try {
@@ -728,10 +730,7 @@ export class Gateway {
           `The targets changed since approval (${before} -> ${after}). Not run.`,
         );
       } else if (ev.decision === "deny") {
-        outcome = fail(
-          "DENIED",
-          `Refused by policy after approval (policy or target changed). ${ev.explanation}`,
-        );
+        outcome = fail("DENIED", `${denial(ev)} The policy or the target changed after approval.`);
       } else {
         outcome = await this.run(agent, p.tool, p.args, fresh, ev, req.id, signal);
       }
@@ -748,11 +747,29 @@ export class Gateway {
         error: errInfo(outcome),
       });
     }
-    this.results.set(req.id, { at: this.now(), outcome });
+    try {
+      this.state.putResult(req.id, { at: this.now(), outcome });
+    } catch {
+      // The call already ran or was refused; only the replay cache is lost.
+    }
     return outcome;
   }
 
   // --- helpers ------------------------------------------------------------------------
+
+  /** The tool and parsed arguments a gate_plan call is about. */
+  private planned(raw: unknown): { tool: Tool; args: unknown } {
+    const { tool: name, arguments: args } = raw as { tool: string; arguments: unknown };
+    const tool = this.tools.get(name);
+    if (!tool || tool.bypassPolicy || tool.name === "gate_plan") {
+      throw new BelaygateError("UNKNOWN_TOOL", `no policy-controlled tool named ${name}`);
+    }
+    const parsed = tool.input.safeParse(args);
+    if (!parsed.success) {
+      throw new BelaygateError("INVALID_ARGUMENTS", z.prettifyError(parsed.error));
+    }
+    return { tool, args: parsed.data };
+  }
 
   private register(tool: Tool): void {
     if (!TOOL_NAME.test(tool.name) || tool.name.length > 64) {
@@ -821,6 +838,22 @@ function jsonSchema(schema: z.ZodType): Record<string, unknown> {
     unrepresentable: "any",
   }) as Record<string, unknown>;
   return rest;
+}
+
+/**
+ * The refusal the agent sees. It names targets by id only: the policy explanation includes
+ * names and tags, which an agent that may not read a guest should not learn by probing.
+ */
+function denial(ev: Evaluation): string {
+  const why: Record<Evaluation["reason"], string> = {
+    protected: "a target is on the protected list",
+    rule: `rule ${ev.rule ?? "(unnamed)"}`,
+    default: "nothing in the policy allows it (default deny)",
+    risk_floor: "the call is irreversible",
+    approval_channel_conflict: "the rules for these targets share no approval channel",
+  };
+  const ids = ev.targets.flatMap((t) => (t.target ? [targetKeyOf(t.target)] : []));
+  return `Refused by policy: ${why[ev.reason]}${ids.length > 0 ? ` (${ids.join(", ")})` : ""}. Do not try to work around this with other tools.`;
 }
 
 function fail(code: string, message: string): Outcome {

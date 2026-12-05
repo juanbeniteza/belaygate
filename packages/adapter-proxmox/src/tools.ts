@@ -493,9 +493,18 @@ export function createTools(client: PveClient, options: ToolOptions = {}): Adapt
     tool({
       name: "pve_snapshot_delete",
       title: "Delete snapshot",
-      description: "Delete a guest snapshot. The rollback point it provided is gone afterwards.",
+      description:
+        "Delete a guest snapshot. The rollback point it provided is gone afterwards. Snapshots named belay-* belong to the gateway, which deletes them itself.",
       risk: "destructive",
-      input: z.strictObject({ vmid, name: snapName }),
+      input: z.strictObject({
+        vmid,
+        // Gateway snapshots are the undo points for gateway changes. An agent must not be
+        // able to remove them; the gateway prunes them on its own schedule.
+        name: snapName.refine(
+          (n) => !n.startsWith(GATEWAY_SNAPSHOT_PREFIX),
+          `snapshots starting with ${GATEWAY_SNAPSHOT_PREFIX} are managed by the gateway and deleted automatically`,
+        ),
+      }),
       describe: async (args, signal) => {
         const g = await resolveGuest(client, args.vmid, signal);
         return {
