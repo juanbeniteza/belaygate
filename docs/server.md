@@ -73,7 +73,7 @@ can call `gate_await` again and you can still approve.
 | `belaygate prune`               | Delete expired gateway snapshots now |
 
 These talk to the gateway through `admin.sock` in the state directory. Only the gateway's
-user can open it; run them as that user (for example with `sudo -u belaygate`). Pass
+user and root can open it. Pass
 `--config` or `--socket` if the defaults do not fit. Unix socket paths are limited to 107
 bytes; if the state directory path is long, set `admin_socket` in the config to a shorter path.
 

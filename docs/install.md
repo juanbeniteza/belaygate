@@ -142,17 +142,14 @@ claude mcp add --transport http belaygate http://BELAYGATE-ADDRESS:8787/mcp \
 
 ## 7. Approve and operate
 
-On the gateway container, run commands as the service user:
+On the gateway container, as root:
 
 ```sh
-alias bg='sudo -u belaygate BELAYGATE_CONFIG=/etc/belaygate/belaygate.yaml belaygate'
-bg pending
-bg approve <id>
-bg audit tail -n 50
+belaygate pending
+belaygate approve <id>
+belaygate audit tail -n 50
 systemctl reload belaygate     # after editing the policy
 ```
-
-(Install `sudo`, or use `runuser -u belaygate -- belaygate ...` as root.)
 
 For approvals on your phone, see the ntfy section of
 [Getting started](getting-started.md#9-optional-approve-from-your-phone).

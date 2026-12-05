@@ -104,6 +104,8 @@ async function main(argv: string[]): Promise<number> {
       }
       const { running, token, dir } = await startDev(port, host);
       const url = (running.url ?? "").replace("//0.0.0.0:", "//127.0.0.1:");
+      // Started with npx: print commands that work without a global install.
+      const self = process.env.npm_command === "exec" ? "npx belaygate" : "belaygate";
       console.error(`belaygate dev gateway on ${url}/mcp (fake Proxmox cluster, nothing real is touched)
 state and policy: ${dir}
 
@@ -111,8 +113,8 @@ Connect Claude Code:
   claude mcp add --transport http belaygate ${url}/mcp --header "Authorization: Bearer ${token}"
 
 Approve requests from another terminal:
-  belaygate pending --socket ${running.adminSocket}
-  belaygate approve <id> --socket ${running.adminSocket}
+  ${self} pending --socket ${running.adminSocket}
+  ${self} approve <id> --socket ${running.adminSocket}
 `);
       keepRunning(running);
       return -1;
