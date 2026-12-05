@@ -226,7 +226,7 @@ describe("belaygate init", () => {
 });
 
 describe("belaygate check", () => {
-  it("reports snapshot support and the policy rules it blocks", async () => {
+  it("finds no blocked tools with the starter policy", async () => {
     const dir = tempDir();
     const { result } = await init(dir, answers());
     const { client } = fakeClient();
@@ -237,7 +237,36 @@ describe("belaygate check", () => {
         tokenSecret: TEST_TOKEN_SECRET,
       }),
     });
-    expect(r.policy.defaultDecision).toBe("deny");
+    expect(r.blocks).toEqual([]);
+    expect(formatBlocks(r.blocks)).toBe("");
+  });
+
+  it("reports snapshot support and the policy rules it blocks", async () => {
+    const dir = tempDir();
+    const { result } = await init(dir, answers());
+    // The starter policy needs no snapshots; a policy that does shows which guests it blocks.
+    writeFileSync(
+      join(dir, "policy.yaml"),
+      `version: 1
+defaults: { decision: deny }
+rules:
+  - { id: reads, match: { risk: read }, decision: allow }
+  - id: config-with-snapshot
+    match: { tool: pve_guest_config_set }
+    decision: ask
+    snapshot: before
+`,
+      { mode: 0o644 },
+    );
+    const { client } = fakeClient();
+    const r = await runCheck(loadConfig(result.configPath), {
+      client: client({
+        baseUrl: "https://x",
+        tokenId: TEST_TOKEN_ID,
+        tokenSecret: TEST_TOKEN_SECRET,
+      }),
+    });
+    expect(r.policy).toEqual({ rules: 2, defaultDecision: "deny" });
     expect(r.cluster.version).toBe("9.3.1");
     expect(r.cluster.guests.filter((g) => g.snapshot).map((g) => g.vmid)).toEqual([
       100, 101, 102, 104, 105,

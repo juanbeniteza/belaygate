@@ -170,7 +170,7 @@ the agent and prints it once, with the command to connect. Run as root it uses
 
 The example policy lets agents read everything, start guests and take snapshots on their
 own. It asks you before shutdown, stop, reboot (except guests tagged `dev`), config changes
-and rollbacks, takes a snapshot before config changes, refuses everything else, and never
+and rollbacks, refuses everything else, and never
 touches guests tagged `critical`. Read
 [Writing your policy](#writing-your-policy) below to change it, then check it:
 
@@ -268,7 +268,6 @@ rules:
   - id: resize
     match: { tool: pve_guest_config_set }
     decision: ask
-    snapshot: before
 
   - id: undo
     match: { tool: [gate_rollback_last, pve_snapshot_rollback] }
@@ -283,7 +282,11 @@ Tips:
   `restart-dev` and `power-ask`; `restart-dev` names a tag too, so it is more specific and
   wins.
 - **Use tags, not ids.** Tags follow guests around and are visible in the Proxmox UI.
-- **Use `snapshot: before`** on config changes, so `gate_rollback_last` can undo them.
+- **Use `snapshot: before` only where a whole-guest undo is worth it.** It snapshots the
+  guest before the call, and `gate_rollback_last` rolls the guest back to it: disk and
+  config, losing anything the guest wrote since. A guest Proxmox cannot snapshot (bind
+  mounts, some storage) then gets no changes at all from that rule. Config changes don't
+  need it: the result shows the old values, so you can set them back.
 - **Test it.** Write cases for what must and must not happen, and run
   `belaygate policy test policy.yaml cases.yaml` after each edit. See the
   [policy reference](policy.md) for the format and every option.
