@@ -12,6 +12,29 @@ The setup below uses two roles:
 - **change only guests in one pool**, so the agent can never change anything else, whatever
   the policy says.
 
+Two ways to get there:
+
+- **You made the read-only token from the README** (`--privsep 0`, `PVEAuditor` on `/`):
+  keep it and follow [Allow changes](#allow-changes). belaygate needs no change.
+- **Starting fresh:** follow steps 1 to 6 below.
+
+## Allow changes
+
+The README's token has `--privsep 0`, so it has exactly the rights of the user
+`belaygate@pve`. To let it change some guests, give that user a change role on a pool and
+put those guests in the pool. Run on a Proxmox node:
+
+```sh
+pveum role add BelaygateOperator --privs "VM.PowerMgmt VM.Snapshot VM.Snapshot.Rollback VM.Config.Memory VM.Config.CPU VM.Config.Options"
+pveum pool add agent-managed --comment "Guests belaygate may change"
+pveum pool modify agent-managed --vms 120,121,130   # the guests the agent may change
+pveum acl modify /pool/agent-managed --users belaygate@pve --roles BelaygateOperator
+```
+
+It takes effect at once; restart nothing. The user still reads everything through
+`PVEAuditor`, and Proxmox refuses changes to guests outside the pool (`403`), whatever the
+policy says. Leave critical guests out of the pool. The privileges are explained in step 1.
+
 ## 1. Create the roles
 
 ```sh

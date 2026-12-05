@@ -143,6 +143,32 @@ belaygate policy test policy.yaml cases.yaml
 `ntfy` (when `approvals.ntfy` is set in the gateway config) are both out of band. The
 gateway refuses to start, or to reload, a policy that names a channel it does not have.
 
+## Proxmox tools
+
+Match these names in `match.tool`, or match their risk with `match.risk`. Every tool that
+names a guest takes its `vmid`.
+
+| Tool                    | Risk        | What it does                                                         |
+| ----------------------- | ----------- | -------------------------------------------------------------------- |
+| `pve_list_nodes`        | read        | Nodes with status, CPU, memory and uptime                            |
+| `pve_list_guests`       | read        | VMs and containers, with node, status and tags                       |
+| `pve_guest_status`      | read        | One guest's state, uptime, CPU and memory                            |
+| `pve_guest_config_get`  | read        | One guest's configuration                                            |
+| `pve_list_storage`      | read        | Storage on each node, with type and usage                            |
+| `pve_list_tasks`        | read        | Recent Proxmox tasks                                                 |
+| `pve_snapshot_list`     | read        | A guest's snapshots                                                  |
+| `pve_snapshot_support`  | read        | Which guests Proxmox can snapshot, and why not                       |
+| `pve_guest_start`       | mutate      | Start a guest                                                        |
+| `pve_guest_shutdown`    | mutate      | Clean shutdown (`timeout` in seconds, default 120)                   |
+| `pve_guest_stop`        | mutate      | Hard stop, like pulling the plug                                     |
+| `pve_guest_reboot`      | mutate      | Reboot                                                               |
+| `pve_guest_config_set`  | mutate      | Set `memory` (MiB), `cores`, `onboot` or `description`; never tags   |
+| `pve_snapshot_create`   | mutate      | Take a snapshot                                                      |
+| `pve_snapshot_rollback` | destructive | Roll a guest back to a snapshot: disk and config, later changes lost |
+| `pve_snapshot_delete`   | destructive | Delete a snapshot                                                    |
+
+Agents cannot create or delete guests, or change disks, networks, firewall rules or nodes.
+
 ## Gateway tools
 
 Besides the provider tools, the gateway adds its own:
