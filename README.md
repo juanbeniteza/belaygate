@@ -148,8 +148,7 @@ Now ask your agent to list your Proxmox guests.
 
 **6. Approve changes.** The starter `policy.yaml` lets the agent read everything, start
 guests and take snapshots on its own. It asks you before shutdown, stop, reboot (except
-guests tagged `dev`), config changes and rollbacks, takes a snapshot before config changes,
-and refuses anything else. When the agent asks, approve on the belaygate machine as root:
+guests tagged `dev`), config changes and rollbacks, and refuses anything else. When the agent asks, approve on the belaygate machine as root:
 
 ```sh
 belaygate pending
@@ -190,7 +189,6 @@ rules:
   - id: config
     match: { tool: pve_guest_config_set }
     decision: ask
-    snapshot: before
 ```
 
 A fuller one: [examples/policy.yaml](examples/policy.yaml).

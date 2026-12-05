@@ -43,10 +43,13 @@ rules:
       target: { tags: [dev] }
     decision: allow
 
-  - id: config-with-snapshot
+  - id: config
+    description: >-
+      Memory, cores, start-on-boot and notes. Each change is undone by setting the old value
+      back (the result shows before and after), so no snapshot: rolling one back would also
+      revert the guest's disk, and guests with bind mounts cannot be snapshotted at all.
     match: { tool: pve_guest_config_set }
     decision: ask
-    snapshot: before
 
   - id: rollback
     match: { tool: [pve_snapshot_rollback, gate_rollback_last] }
