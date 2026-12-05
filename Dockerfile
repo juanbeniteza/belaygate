@@ -16,6 +16,9 @@ COPY packages/server/package.json packages/server/
 RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json tsconfig.json ./
 COPY packages ./packages
+# The server build copies these into share/ (example config, policy and systemd unit).
+COPY examples ./examples
+COPY deploy ./deploy
 RUN pnpm build \
  && pnpm --filter belaygate deploy --legacy --prod /out
 
