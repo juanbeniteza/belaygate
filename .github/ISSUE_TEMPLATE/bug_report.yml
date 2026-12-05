@@ -1,0 +1,39 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If this lets a denied action run, leaks a secret, or bypasses approval, **do not file it here**. See SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: belaygate version or commit
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: Proxmox VE version, how belaygate runs (LXC, VM, container), Node.js version, MCP client.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Include the relevant policy (redacted) and tool call.
+      render: yaml
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or audit lines
+      description: Remove hostnames, IPs and tokens first.
+      render: text

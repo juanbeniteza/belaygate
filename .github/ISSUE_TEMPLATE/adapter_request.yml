@@ -1,0 +1,28 @@
+name: Adapter request
+description: Ask for support for another platform (TrueNAS, Unraid, Docker, Kubernetes, ...).
+labels: [adapter-wanted]
+body:
+  - type: input
+    id: platform
+    attributes:
+      label: Platform and version
+    validations:
+      required: true
+  - type: textarea
+    id: tools
+    attributes:
+      label: Which operations should agents be able to do?
+      description: Start with read-only ones. For each write, say how it could be undone (snapshot, reverse operation, or not at all).
+    validations:
+      required: true
+  - type: textarea
+    id: api
+    attributes:
+      label: API and authentication
+      description: Link the API docs. Can a token be limited to these operations?
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contribution
+      options:
+        - label: I can help build or test this adapter.

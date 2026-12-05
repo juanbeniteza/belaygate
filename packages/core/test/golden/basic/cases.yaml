@@ -1,0 +1,88 @@
+cases:
+  - name: reads are allowed
+    call: { agent: claude, tool: pve.list_guests, risk: read }
+    expect: { decision: allow, rule: reads }
+
+  - name: reading a protected guest is allowed
+    call:
+      agent: claude
+      tool: pve.guest_status
+      risk: read
+      targets: [{ provider: pve, kind: lxc, id: 103, tags: [critical] }]
+    expect: allow
+
+  - name: protected guest cannot be stopped
+    call:
+      agent: claude
+      tool: pve.guest_stop
+      risk: mutate
+      targets: [{ provider: pve, kind: lxc, id: 103, name: dns, tags: [critical] }]
+    expect: { decision: deny, reason: protected }
+
+  - name: protected beats a more specific allow
+    call:
+      agent: claude
+      tool: pve.guest_reboot
+      risk: mutate
+      targets: [{ provider: pve, kind: qemu, id: 110, tags: [dev, critical] }]
+    expect: { decision: deny, reason: protected }
+
+  - name: protected guest cannot get a snapshot either
+    call:
+      agent: claude
+      tool: pve.snapshot_create
+      risk: mutate
+      targets: [{ provider: pve, kind: lxc, id: 103, tags: [critical] }]
+    expect: { decision: deny, reason: protected }
+
+  - name: stop needs approval
+    call:
+      agent: claude
+      tool: pve.guest_stop
+      risk: mutate
+      targets: [{ provider: pve, kind: lxc, id: 120 }]
+    expect: { decision: ask, rule: power-ask, channels: [cli, ntfy], out_of_band_only: false }
+
+  - name: dev guests reboot without asking (more specific rule)
+    call:
+      agent: claude
+      tool: pve.guest_reboot
+      risk: mutate
+      targets: [{ provider: pve, kind: lxc, id: 121, tags: [dev] }]
+    expect: { decision: allow, rule: power-dev }
+
+  - name: config change asks and snapshots first
+    call:
+      agent: claude
+      tool: pve.guest_config_set
+      risk: mutate
+      targets: [{ provider: pve, kind: qemu, id: 130 }]
+    expect: { decision: ask, rule: config-with-snapshot, snapshot: true }
+
+  - name: rollback is destructive, so approval must be out of band
+    call:
+      agent: claude
+      tool: pve.snapshot_rollback
+      risk: destructive
+      targets: [{ provider: pve, kind: qemu, id: 130 }]
+    expect: { decision: ask, out_of_band_only: true }
+
+  - name: deleting a guest is denied
+    call:
+      agent: claude
+      tool: pve.guest_delete
+      risk: irreversible
+      targets: [{ provider: pve, kind: qemu, id: 130 }]
+    expect: { decision: deny, rule: no-deletes }
+
+  - name: unknown tools fall to the default
+    call: { agent: claude, tool: pve.firewall_set, risk: mutate }
+    expect: { decision: deny, reason: default }
+
+  - name: hypervisor nodes are protected
+    call:
+      agent: claude
+      tool: pve.node_reboot
+      risk: mutate
+      targets: [{ provider: pve, kind: node, id: pve1 }]
+    expect: { decision: deny, reason: protected }

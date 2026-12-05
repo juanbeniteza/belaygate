@@ -1,0 +1,56 @@
+# Example belaygate policy. Copy it, then edit the protected list and rules for your cluster.
+# Evaluation order: protected list -> any matching deny -> most specific match -> defaults.
+version: 1
+
+defaults:
+  decision: deny # anything not matched below is refused
+  approval:
+    expires: 15m
+    channels: [cli, ntfy]
+
+protected:
+  # Non-read calls on these targets are refused, whatever the rules say.
+  # Use `decision: ask` instead to allow them with out-of-band approval only.
+  decision: deny
+  targets:
+    - { provider: pve, tags: [critical] } # tag guests in Proxmox, e.g. DNS, VPN, password manager
+    - { provider: pve, kind: node } # never touch hypervisor nodes themselves
+
+rules:
+  - id: reads
+    description: Every agent may look at everything.
+    match: { risk: read }
+    decision: allow
+
+  - id: snapshots
+    match: { tool: pve.snapshot_create }
+    decision: allow
+
+  - id: start-anything
+    match: { tool: pve.guest_start }
+    decision: allow
+
+  - id: power-ask
+    match: { tool: [pve.guest_shutdown, pve.guest_stop, pve.guest_reboot] }
+    decision: ask
+    approval: { expires: 10m }
+
+  - id: power-dev
+    description: Guests tagged dev can be restarted without asking.
+    match:
+      tool: [pve.guest_shutdown, pve.guest_reboot]
+      target: { tags: [dev] }
+    decision: allow
+
+  - id: config-with-snapshot
+    match: { tool: pve.guest_config_set }
+    decision: ask
+    snapshot: before
+
+  - id: rollback
+    match: { tool: [pve.snapshot_rollback, gate.rollback_last] }
+    decision: ask
+
+  - id: no-deletes
+    match: { risk: irreversible }
+    decision: deny
