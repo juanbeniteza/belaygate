@@ -106,7 +106,7 @@ export function createTools(client: PveClient, options: ToolOptions = {}): Adapt
           })
         : z.strictObject({ vmid });
     return tool({
-      name: `pve.guest_${action}`,
+      name: `pve_guest_${action}`,
       title,
       description,
       risk: "mutate",
@@ -138,7 +138,7 @@ export function createTools(client: PveClient, options: ToolOptions = {}): Adapt
 
   return [
     tool({
-      name: "pve.list_nodes",
+      name: "pve_list_nodes",
       title: "List nodes",
       description: "List cluster nodes with status, CPU, memory and uptime.",
       risk: "read",
@@ -159,7 +159,7 @@ export function createTools(client: PveClient, options: ToolOptions = {}): Adapt
     }),
 
     tool({
-      name: "pve.list_guests",
+      name: "pve_list_guests",
       title: "List guests",
       description:
         "List VMs and containers with VMID, type, name, node, status and tags. Optional filters narrow the list.",
@@ -185,7 +185,7 @@ export function createTools(client: PveClient, options: ToolOptions = {}): Adapt
     }),
 
     tool({
-      name: "pve.guest_status",
+      name: "pve_guest_status",
       title: "Guest status",
       description: "Current status of one guest: state, uptime, CPU and memory use.",
       risk: "read",
@@ -218,7 +218,7 @@ export function createTools(client: PveClient, options: ToolOptions = {}): Adapt
     }),
 
     tool({
-      name: "pve.guest_config_get",
+      name: "pve_guest_config_get",
       title: "Read guest config",
       description:
         "Read a guest's configuration (CPU, memory, disks, network, options). Secrets such as cloud-init passwords are redacted.",
@@ -242,7 +242,7 @@ export function createTools(client: PveClient, options: ToolOptions = {}): Adapt
     }),
 
     tool({
-      name: "pve.list_storage",
+      name: "pve_list_storage",
       title: "List storage",
       description:
         "List storage on a node (or all nodes): type, content types, usage and whether it is active.",
@@ -282,7 +282,7 @@ export function createTools(client: PveClient, options: ToolOptions = {}): Adapt
     }),
 
     tool({
-      name: "pve.list_tasks",
+      name: "pve_list_tasks",
       title: "List recent tasks",
       description:
         "Recent Proxmox tasks (start, stop, snapshot, backup...) on a node, optionally for one guest.",
@@ -328,7 +328,7 @@ export function createTools(client: PveClient, options: ToolOptions = {}): Adapt
     }),
 
     tool({
-      name: "pve.snapshot_list",
+      name: "pve_snapshot_list",
       title: "List snapshots",
       description:
         "List a guest's snapshots, oldest first. Names starting with belay- were taken by the gateway.",
@@ -351,12 +351,12 @@ export function createTools(client: PveClient, options: ToolOptions = {}): Adapt
     power(
       "stop",
       "Stop",
-      "Stop a guest immediately, like pulling the power. Prefer pve.guest_shutdown.",
+      "Stop a guest immediately, like pulling the power. Prefer pve_guest_shutdown.",
     ),
     power("reboot", "Reboot", "Reboot a running guest cleanly."),
 
     tool({
-      name: "pve.guest_config_set",
+      name: "pve_guest_config_set",
       title: "Change guest config",
       description:
         "Change a guest's memory (MiB), CPU cores, start-on-boot or description. Tags cannot be changed by agents, because policies use them. On a running VM, some changes apply at the next restart.",
@@ -429,7 +429,7 @@ export function createTools(client: PveClient, options: ToolOptions = {}): Adapt
     }),
 
     tool({
-      name: "pve.snapshot_create",
+      name: "pve_snapshot_create",
       title: "Create snapshot",
       description:
         "Take a snapshot of a guest's disks and config (not RAM). Names starting with belay- are reserved for the gateway.",
@@ -469,7 +469,7 @@ export function createTools(client: PveClient, options: ToolOptions = {}): Adapt
     }),
 
     tool({
-      name: "pve.snapshot_rollback",
+      name: "pve_snapshot_rollback",
       title: "Roll back to snapshot",
       description:
         "Restore a guest's disks and config to a snapshot. Everything written since is lost. A running guest is started again afterwards.",
@@ -491,7 +491,7 @@ export function createTools(client: PveClient, options: ToolOptions = {}): Adapt
     }),
 
     tool({
-      name: "pve.snapshot_delete",
+      name: "pve_snapshot_delete",
       title: "Delete snapshot",
       description: "Delete a guest snapshot. The rollback point it provided is gone afterwards.",
       risk: "destructive",

@@ -1,7 +1,6 @@
 {
   "name": "@belaygate/fake-pve",
   "version": "0.0.0",
-  "private": true,
   "description": "A small, stateful fake of the Proxmox VE API for belaygate tests and local development.",
   "license": "Apache-2.0",
   "type": "module",
@@ -22,5 +21,8 @@
   "dependencies": {
     "@hono/node-server": "2.1.11",
     "hono": "4.13.23"
-  }
+  },
+  "files": [
+    "dist"
+  ]
 }

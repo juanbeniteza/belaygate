@@ -11,7 +11,7 @@ Every call the gateway evaluates has:
 | Field     | Example                                                                       | Notes                                                             |
 | --------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `agent`   | `claude-ops`                                                                  | Name bound to the bearer token that made the call.                |
-| `tool`    | `pve.guest_stop`                                                              | MCP tool name.                                                    |
+| `tool`    | `pve_guest_stop`                                                              | MCP tool name.                                                    |
 | `risk`    | `mutate`                                                                      | Declared by the adapter for each tool, not by the agent.          |
 | `targets` | `[{provider: pve, kind: lxc, id: "120", name: web, node: pve1, tags: [dev]}]` | Resolved from live provider data, not from the agent's arguments. |
 
@@ -45,7 +45,7 @@ rules:
   - id: power-ask # optional, unique; shown in audit and approvals
     description: ... # optional
     match: # every listed field must match; {} matches everything
-      tool: [pve.guest_stop, "pve.guest_re*"]
+      tool: [pve_guest_stop, "pve_guest_re*"]
       agent: claude-*
       risk: [mutate, destructive]
       target: { kind: lxc, tags: [dev] }
@@ -74,7 +74,7 @@ every other character is literal. Matching is case-sensitive.
 | `tags`     | The target must carry **all** listed tags.                                    |
 
 A rule with a `target` selector never matches a call that has no targets (such as
-`pve.list_guests`).
+`pve_list_guests`).
 
 ### Durations
 
@@ -118,17 +118,41 @@ cases:
   - name: protected guest cannot be stopped
     call:
       agent: claude
-      tool: pve.guest_stop
+      tool: pve_guest_stop
       risk: mutate
       targets: [{ provider: pve, kind: lxc, id: 103, tags: [critical] }]
     expect: { decision: deny, reason: protected }
 
   - name: reads are fine
-    call: { agent: claude, tool: pve.list_guests, risk: read }
+    call: { agent: claude, tool: pve_list_guests, risk: read }
     expect: allow
 ```
 
 `expect` can check `decision`, `reason` (`protected`, `rule`, `default`, `risk_floor`,
 `approval_channel_conflict`), `rule`, `snapshot`, `out_of_band_only` and `channels`.
-A `belaygate policy test` command is planned; for now see
-`packages/core/test/golden/` for how the cases are run.
+Run them with:
+
+```sh
+belaygate policy check policy.yaml
+belaygate policy test policy.yaml cases.yaml
+```
+
+## Channels
+
+`cli` (always available; approve with `belaygate approve <id>` on the gateway host) and
+`ntfy` (when `approvals.ntfy` is set in the gateway config) are both out of band. The
+gateway refuses to start, or to reload, a policy that names a channel it does not have.
+
+## Gateway tools
+
+Besides the provider tools, the gateway adds its own:
+
+| Tool                 | Risk        | Policy                                                       |
+| -------------------- | ----------- | ------------------------------------------------------------ |
+| `gate_plan`          | read        | Not evaluated. Shows what the policy would decide.           |
+| `gate_await`         | read        | Not evaluated. Waits for an approval and returns the result. |
+| `gate_audit_query`   | read        | Not evaluated. The calling agent's own recent records.       |
+| `gate_rollback_last` | destructive | Evaluated like any tool, against the guest's live tags.      |
+
+Match `gate_rollback_last` in a rule (for example together with `pve_snapshot_rollback`)
+if agents should be able to undo gateway changes.

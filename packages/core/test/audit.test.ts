@@ -25,7 +25,7 @@ const event = (over: Partial<AuditEvent> = {}): AuditEvent => ({
   event: "tool_call",
   result: "ok",
   agent: "claude",
-  tool: "pve.guest_stop",
+  tool: "pve_guest_stop",
   ...over,
 });
 

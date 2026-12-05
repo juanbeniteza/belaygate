@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "../../node_modules/.cache/tsc/server"
+  },
+  "include": ["src", "test"],
+  "references": [
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../adapter-proxmox"
+    },
+    {
+      "path": "../fake-pve"
+    }
+  ]
+}

@@ -17,6 +17,11 @@ export interface ProviderAdapter {
   readonly id: string;
   readonly tools: readonly AdapterTool[];
   readonly snapshots?: SnapshotProvider;
+  /**
+   * Re-reads a target from live provider data (current name, node and tags), so policy is
+   * evaluated against the present state rather than a stored copy.
+   */
+  resolveTarget?(target: Target, signal?: AbortSignal): Promise<Target>;
 }
 
 export interface ResolvedAction {
@@ -34,7 +39,7 @@ export interface ExecuteContext {
 
 // biome-ignore lint/suspicious/noExplicitAny: tool inputs are heterogeneous; each tool's schema narrows them.
 export interface AdapterTool<Args = any> {
-  /** Full tool name including the adapter prefix, e.g. "pve.guest_stop". */
+  /** Full tool name including the adapter prefix, e.g. "pve_guest_stop". */
   readonly name: string;
   readonly title: string;
   /** Shown to the agent. Say what it does and what it does not. */

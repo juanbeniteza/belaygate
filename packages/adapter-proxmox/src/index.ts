@@ -1,18 +1,21 @@
 import type { ProviderAdapter } from "@belaygate/core";
 import { PveClient, type PveClientOptions } from "./client.js";
-import { PROVIDER } from "./guests.js";
+import { guestTarget, PROVIDER, resolveGuest, targetGuest } from "./guests.js";
 import { createSnapshotProvider } from "./snapshots.js";
 import { createTools, type ToolOptions } from "./tools.js";
 
 export interface ProxmoxAdapterOptions extends PveClientOptions, ToolOptions {}
 
-/** Builds the Proxmox adapter: typed `pve.*` tools plus snapshot support for guests. */
+/** Builds the Proxmox adapter: typed `pve_*` tools plus snapshot support for guests. */
 export function createProxmoxAdapter(options: ProxmoxAdapterOptions): ProviderAdapter {
   const client = new PveClient(options);
   return {
     id: PROVIDER,
     tools: createTools(client, options),
     snapshots: createSnapshotProvider(client),
+    async resolveTarget(target, signal) {
+      return guestTarget(await resolveGuest(client, targetGuest(target).vmid, signal));
+    },
   };
 }
 

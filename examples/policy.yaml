@@ -23,32 +23,32 @@ rules:
     decision: allow
 
   - id: snapshots
-    match: { tool: pve.snapshot_create }
+    match: { tool: pve_snapshot_create }
     decision: allow
 
   - id: start-anything
-    match: { tool: pve.guest_start }
+    match: { tool: pve_guest_start }
     decision: allow
 
   - id: power-ask
-    match: { tool: [pve.guest_shutdown, pve.guest_stop, pve.guest_reboot] }
+    match: { tool: [pve_guest_shutdown, pve_guest_stop, pve_guest_reboot] }
     decision: ask
     approval: { expires: 10m }
 
   - id: power-dev
     description: Guests tagged dev can be restarted without asking.
     match:
-      tool: [pve.guest_shutdown, pve.guest_reboot]
+      tool: [pve_guest_shutdown, pve_guest_reboot]
       target: { tags: [dev] }
     decision: allow
 
   - id: config-with-snapshot
-    match: { tool: pve.guest_config_set }
+    match: { tool: pve_guest_config_set }
     decision: ask
     snapshot: before
 
   - id: rollback
-    match: { tool: [pve.snapshot_rollback, gate.rollback_last] }
+    match: { tool: [pve_snapshot_rollback, gate_rollback_last] }
     decision: ask
 
   - id: no-deletes
