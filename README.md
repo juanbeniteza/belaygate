@@ -7,77 +7,196 @@
 
 **Let AI agents operate your Proxmox cluster, with a rope attached.**
 
-belaygate is an [MCP](https://modelcontextprotocol.io) server that sits between an agent
-(Claude Code, Codex, any MCP client) and your infrastructure. The agent gets typed tools
-instead of a root shell. Every call goes through a written policy:
+belaygate is an [MCP](https://modelcontextprotocol.io) server that sits between an AI agent
+(Claude Code, Codex, any MCP client) and your Proxmox VE cluster. You add it to your agent
+like any other MCP server. The agent gets typed tools ("list guests", "reboot web-1",
+"give it 4 GB") instead of a root shell, and every call goes through a policy you write:
 
-- **Read-only by default.** Anything the policy does not allow is denied.
-- **Protected targets.** Guests you list or tag (DNS, VPN, password manager) cannot be
+- **Read-only by default.** Anything the policy does not allow is refused.
+- **Protected guests.** Guests you tag `critical` (DNS, VPN, password manager) cannot be
   touched, whatever the rules say.
-- **Human approval that the agent cannot fake.** `ask` rules wait for a person on an
-  out-of-band channel (CLI, push notification). Each approval is bound to the exact
-  arguments, used once, and expires.
-- **Snapshot before change.** Rules can require a snapshot before a call runs, and
-  `gate_rollback_last` undoes what the gateway did.
-- **Tamper-evident audit.** Every decision and result goes to an append-only, hash-chained
-  JSONL log.
+- **Human approval the agent cannot fake.** Risky calls wait until you approve them in a
+  terminal or with a tap on your phone.
+- **Snapshot before change**, and one call to undo the last change.
+- **Tamper-evident audit log** of every request, decision and result.
 
-> **Status: alpha.** The policy engine, approvals, audit log, Proxmox adapter and MCP
-> server work and are tested, including against a real Proxmox VE 9 cluster. Expect rough
-> edges, and start with a test guest.
+```
+agent ─► belaygate ─► policy ─┬─ deny ───────────────────────────► refused + audit
+                              ├─ ask ─► you approve (CLI / phone) ─┐
+                              └─ allow ────────────────────────────┴─► snapshot ─► Proxmox ─► audit
+```
 
-## Try it
+> **Status: alpha.** It works and is tested, including against a real Proxmox VE 9
+> cluster. Expect rough edges, and start with a test guest.
+
+## Try it in two minutes (no Proxmox needed)
+
+You need [Node.js](https://nodejs.org) 22.12 or newer.
 
 ```sh
 npx belaygate dev
 ```
 
-This runs the gateway against a built-in fake Proxmox cluster (nothing real is touched) and
-prints the command to connect Claude Code. It needs Node.js 22.12 or newer. With Docker
-instead: `docker run --rm -p 8787:8787 ghcr.io/juanbeniteza/belaygate dev --host 0.0.0.0`.
-
-New to this? Read **[Getting started](docs/getting-started.md)**: what belaygate does, how
-to think about it, and a step-by-step setup. Then [install it in an LXC container](docs/install.md)
-(systemd or Docker), or use the installer:
+This starts belaygate against a **built-in fake cluster**. Nothing real is touched. It
+prints a command to connect Claude Code, like:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/juanbeniteza/belaygate/main/install.sh | sudo sh
+claude mcp add --transport http belaygate http://127.0.0.1:8787/mcp \
+  --header "Authorization: Bearer bgt_..."
 ```
 
-Reference: [Running the gateway](docs/server.md).
+Run it, start `claude`, and ask:
 
-## How a call flows
+| Ask the agent               | What happens                                            |
+| --------------------------- | ------------------------------------------------------- |
+| "List my Proxmox guests"    | Allowed: reads are free.                                |
+| "Stop the dns container"    | Refused: `dns` is tagged `critical`.                    |
+| "Stop web-1"                | Waits for you. Approve it in a second terminal (below). |
+| "Give web-1 4 GB of memory" | Waits for you, then snapshots before changing.          |
+| "Undo that"                 | Rolls back to the snapshot (after you approve).         |
 
+To approve, run the `pending` and `approve` commands printed at startup in a second
+terminal, prefixed with `npx`: `npx belaygate pending --socket ...`, then
+`npx belaygate approve <id> --socket ...`.
+
+No Node? `docker run --rm -p 8787:8787 ghcr.io/juanbeniteza/belaygate dev --host 0.0.0.0`.
+
+## Install it for real
+
+belaygate runs as a small always-on service, in **its own LXC container or VM** (not on the
+Proxmox host, not on your laptop). Your agent connects to it over the network. Allow about
+20 minutes.
+
+**1. Create a Proxmox API token** that can read everything but change only guests in one
+pool. On a Proxmox node:
+
+```sh
+pveum role add BelaygateReader --privs "Sys.Audit Datastore.Audit VM.Audit"
+pveum role add BelaygateOperator --privs "VM.PowerMgmt VM.Snapshot VM.Snapshot.Rollback VM.Config.Memory VM.Config.CPU VM.Config.Options"
+pveum pool add agent-managed --comment "Guests belaygate may change"
+pveum pool modify agent-managed --vms 120,121          # the guests the agent may change
+pveum user add belaygate@pve
+pveum user token add belaygate@pve gateway --privsep 1 # save the secret it prints
+pveum acl modify / --users belaygate@pve --roles BelaygateReader
+pveum acl modify / --tokens 'belaygate@pve!gateway' --roles BelaygateReader
+pveum acl modify /pool/agent-managed --users belaygate@pve --roles BelaygateOperator
+pveum acl modify /pool/agent-managed --tokens 'belaygate@pve!gateway' --roles BelaygateOperator
+pvenode cert info    # note the "fingerprint" of pve-ssl.pem
 ```
-agent ─► MCP endpoint ─► policy ─┬─ deny ──────────────────────────► refused + audit
-          (bearer token)          ├─ ask ─► human approves out of band ─┐
-                                  └─ allow ─────────────────────────────┴─► snapshot ─► Proxmox API ─► audit
+
+Also tag guests the agent must never touch as `critical` in the Proxmox UI. Details and
+reasons: [Proxmox token guide](docs/proxmox-token.md).
+
+**2. Install belaygate** in a fresh Debian or Ubuntu container, as root:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/juanbeniteza/belaygate/main/install.sh -o install.sh
+less install.sh    # read it first
+sh install.sh
 ```
+
+It installs Node.js if needed, belaygate, a `belaygate` system user, a systemd service, and
+example config files in `/etc/belaygate`.
+
+**3. Configure it:**
+
+```sh
+# The Proxmox token from step 1, as one line: belaygate@pve!gateway=<secret>
+install -m 0600 -o belaygate -g belaygate /dev/null /etc/belaygate/pve.token
+nano /etc/belaygate/pve.token
+
+# A token for your agent. Keep the bgt_... value for step 5.
+belaygate agent-token --name claude
+
+# Set listen.host, the agent's token_sha256, proxmox.url and proxmox.fingerprint
+nano /etc/belaygate/belaygate.yaml
+# Decide what the agent may do (the example is a safe start)
+nano /etc/belaygate/policy.yaml
+belaygate policy check /etc/belaygate/policy.yaml
+```
+
+**4. Start it:**
+
+```sh
+systemctl enable --now belaygate
+journalctl -u belaygate -f     # it explains what to fix if it refuses to start
+```
+
+**5. Connect your agent**, from the machine where it runs:
+
+```sh
+# Claude Code
+claude mcp add --transport http belaygate http://BELAYGATE-IP:8787/mcp \
+  --header "Authorization: Bearer bgt_..."
+```
+
+```toml
+# Codex: ~/.codex/config.toml, then export BELAYGATE_TOKEN=bgt_...
+[mcp_servers.belaygate]
+url = "http://BELAYGATE-IP:8787/mcp"
+bearer_token_env_var = "BELAYGATE_TOKEN"
+```
+
+Then ask it to check your Proxmox. When it needs approval, it tells you; approve on the
+belaygate container:
+
+```sh
+alias bg='runuser -u belaygate -- env BELAYGATE_CONFIG=/etc/belaygate/belaygate.yaml belaygate'
+bg pending
+bg approve <id>
+bg audit tail
+```
+
+For approvals on your phone, see [ntfy approvals](docs/getting-started.md#9-optional-approve-from-your-phone).
+Prefer Docker over systemd? See [Docker](docs/install.md#docker).
+
+## Documentation
+
+| Read this                                      | When                                                            |
+| ---------------------------------------------- | --------------------------------------------------------------- |
+| [Getting started](docs/getting-started.md)     | You are new: concepts, the dev walkthrough, each step           |
+| [Install in an LXC container](docs/install.md) | Step-by-step install, by hand or with the installer, and Docker |
+| [Proxmox token](docs/proxmox-token.md)         | Creating a least-privilege token                                |
+| [Policy reference](docs/policy.md)             | Writing rules, tools and risk levels                            |
+| [Running the gateway](docs/server.md)          | Config, approvals, snapshots, operating it                      |
 
 ## A policy
 
 ```yaml
 version: 1
 defaults:
-  decision: deny
+  decision: deny # anything not allowed below is refused
 protected:
   targets:
-    - { provider: pve, tags: [critical] }
+    - { provider: pve, tags: [critical] } # never touched, whatever the rules say
 rules:
   - id: reads
     match: { risk: read }
     decision: allow
   - id: power
     match: { tool: [pve_guest_stop, pve_guest_reboot] }
-    decision: ask
+    decision: ask # a human approves each one
   - id: config
     match: { tool: pve_guest_config_set }
     decision: ask
     snapshot: before
 ```
 
-See the [policy reference](docs/policy.md), a fuller [example](examples/policy.yaml), the
-[gateway config example](examples/belaygate.yaml) and the [Proxmox token guide](docs/proxmox-token.md).
+A fuller one: [examples/policy.yaml](examples/policy.yaml).
+
+## What is on npm
+
+You install one package, `belaygate`. It is the server and CLI, and it pulls in the others:
+
+| Package                                                                                  | What it is                                                         |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [`belaygate`](https://www.npmjs.com/package/belaygate)                                   | The gateway and the `belaygate` command. Install this.             |
+| [`@belaygate/core`](https://www.npmjs.com/package/@belaygate/core)                       | Policy engine, approvals and audit log. No network or disk access. |
+| [`@belaygate/adapter-proxmox`](https://www.npmjs.com/package/@belaygate/adapter-proxmox) | The Proxmox tools and API client.                                  |
+| [`@belaygate/fake-pve`](https://www.npmjs.com/package/@belaygate/fake-pve)               | The fake cluster behind `belaygate dev` and the tests.             |
+
+They are separate so the security-critical core stays small and free of I/O, and so other
+platforms can be added as new adapters.
 
 ## Design principles
 
@@ -85,10 +204,9 @@ See the [policy reference](docs/policy.md), a fuller [example](examples/policy.y
   gateway token, never Proxmox credentials or SSH keys.
 - **Fail closed.** If the policy cannot load, the snapshot fails or the audit line cannot be
   written, the action does not run.
-- **Run it next to, not on, the hypervisor.** A small LXC or VM with a least-privilege
-  Proxmox API token.
-- **Adapters are small.** Core handles policy, approvals, snapshots and audit generically,
-  so supporting another platform means writing one adapter folder.
+- **Run it next to, not on, the hypervisor**, with a least-privilege Proxmox API token.
+- **Two locks.** The policy decides what the agent may ask for; the Proxmox token limits
+  what belaygate can do even if the policy has a mistake.
 
 ## Development
 
@@ -97,7 +215,6 @@ Requires Node.js 22.12 or newer and pnpm.
 ```sh
 pnpm install
 pnpm check      # format, lint, typecheck, tests
-pnpm coverage
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
