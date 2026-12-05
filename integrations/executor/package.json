@@ -1,5 +1,20 @@
 {
-  "name": "belaygate",
+  "name": "@juanbeniteza.executor.community/belaygate",
+  "version": "0.1.0",
+  "description": "Connect belaygate gateways: AI agents operate Proxmox VE under a written policy, with human approval for risky calls.",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/juanbeniteza/belaygate/tree/main/integrations/executor",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/juanbeniteza/belaygate.git",
+    "directory": "integrations/executor"
+  },
+  "keywords": [
+    "proxmox",
+    "mcp",
+    "homelab",
+    "policy"
+  ],
   "private": true,
   "type": "module",
   "dependencies": {

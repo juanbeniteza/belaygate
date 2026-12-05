@@ -7,7 +7,14 @@ MCP URL and agent token. Every tool then takes the account to call.
 
 ## Install
 
-With the Executor CLI, from this folder:
+In Executor, install **belaygate** from the app catalog
+(`@juanbeniteza.executor.community/belaygate`), or with the CLI:
+
+```sh
+executor apps install --package @juanbeniteza.executor.community/belaygate
+```
+
+Or deploy this folder yourself:
 
 ```sh
 executor apps create --name belaygate --files .
