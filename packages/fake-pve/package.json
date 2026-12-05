@@ -3,6 +3,13 @@
   "version": "0.0.0",
   "description": "A small, stateful fake of the Proxmox VE API for belaygate tests and local development.",
   "license": "Apache-2.0",
+  "homepage": "https://github.com/juanbeniteza/belaygate#readme",
+  "bugs": "https://github.com/juanbeniteza/belaygate/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/juanbeniteza/belaygate.git",
+    "directory": "packages/fake-pve"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -14,15 +21,19 @@
   "bin": {
     "fake-pve": "./dist/cli.js"
   },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx --conditions=@belaygate/source src/cli.ts"
   },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "dependencies": {
     "@hono/node-server": "2.1.11",
     "hono": "4.13.23"
-  },
-  "files": [
-    "dist"
-  ]
+  }
 }

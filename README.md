@@ -33,7 +33,8 @@ This runs the gateway against a built-in fake Proxmox cluster and prints the com
 connect Claude Code. (Once released on npm: `npx belaygate dev`.)
 
 New to this? Read **[Getting started](docs/getting-started.md)**: what belaygate does, how
-to think about it, and a step-by-step setup. Reference: [Running the gateway](docs/server.md).
+to think about it, and a step-by-step setup. Then [install it in an LXC container](docs/install.md)
+(systemd or Docker). Reference: [Running the gateway](docs/server.md).
 
 ## How a call flows
 

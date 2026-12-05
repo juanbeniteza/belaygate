@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../docs/policy.schema.json
 # Example belaygate policy. Copy it, then edit the protected list and rules for your cluster.
 # Evaluation order: protected list -> any matching deny -> most specific match -> defaults.
 version: 1
@@ -6,7 +7,7 @@ defaults:
   decision: deny # anything not matched below is refused
   approval:
     expires: 15m
-    channels: [cli, ntfy]
+    channels: [cli] # add ntfy once approvals.ntfy is set in the gateway config
 
 protected:
   # Non-read calls on these targets are refused, whatever the rules say.

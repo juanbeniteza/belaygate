@@ -116,3 +116,16 @@ export type PolicyDocument = z.output<typeof policySchema>;
 export type PolicyInput = z.input<typeof policySchema>;
 export type RuleDocument = z.output<typeof ruleSchema>;
 export type TargetSelectorDocument = z.output<typeof targetSelectorSchema>;
+
+/**
+ * JSON Schema for policy files, for editor completion and validation
+ * (`# yaml-language-server: $schema=...`). Duplicate rule ids are only checked by belaygate.
+ */
+export function policyJsonSchema(): Record<string, unknown> {
+  const schema = z.toJSONSchema(policySchema, { io: "input", unrepresentable: "any" });
+  return {
+    ...schema,
+    $id: "https://raw.githubusercontent.com/juanbeniteza/belaygate/main/docs/policy.schema.json",
+    title: "belaygate policy",
+  };
+}

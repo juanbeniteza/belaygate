@@ -18,7 +18,7 @@ state_dir: /var/lib/belaygate
 # One entry per agent. Create with: belaygate agent-token --name claude
 agents:
   - name: claude
-    token_sha256: 0000000000000000000000000000000000000000000000000000000000000000
+    token_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
 
 proxmox:
   url: https://pve1.example.internal:8006
@@ -28,14 +28,13 @@ proxmox:
   fingerprint: "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99"
   # Or trust a CA bundle instead:
   # ca_file: /etc/belaygate/pve-root-ca.pem
-
-approvals:
-  # Push notifications with Approve and Deny buttons. Anyone who can read the topic can
-  # approve, so use a long random topic name or a protected topic with token_file.
-  # ntfy:
-  #   url: https://ntfy.sh
-  #   topic: belaygate-change-this-to-something-random
-  #   token_file: /etc/belaygate/ntfy.token
+# approvals:
+# Push notifications with Approve and Deny buttons. Anyone who can read the topic can
+# approve, so use a long random topic name or a protected topic with token_file.
+# ntfy:
+#   url: https://ntfy.sh
+#   topic: belaygate-change-this-to-something-random
+#   token_file: /etc/belaygate/ntfy.token
 
 snapshots:
   ttl: 7d # gateway snapshots older than this are deleted

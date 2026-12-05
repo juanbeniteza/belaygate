@@ -3,6 +3,13 @@
   "version": "0.0.0",
   "description": "Proxmox VE adapter for belaygate: typed tools, live target resolution and snapshots.",
   "license": "Apache-2.0",
+  "homepage": "https://github.com/juanbeniteza/belaygate#readme",
+  "bugs": "https://github.com/juanbeniteza/belaygate/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/juanbeniteza/belaygate.git",
+    "directory": "packages/adapter-proxmox"
+  },
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -20,6 +27,10 @@
   },
   "engines": {
     "node": ">=22.12"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "dependencies": {
     "@belaygate/core": "workspace:*",

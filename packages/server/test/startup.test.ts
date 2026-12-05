@@ -78,6 +78,10 @@ proxmox: { url: "https://pve.example.invalid:8006", token_file: t }
     expect(() => parseConfig(`${minimal}extra: 1\n`, "c.yaml")).toThrow(/invalid config/);
     expect(() => parseConfig(minimal.replace("a".repeat(64), "abc"), "c.yaml")).toThrow(/SHA-256/);
     expect(() => parseConfig(`${minimal}policy: other\n`, "c.yaml")).toThrow(/not valid YAML/);
+    // An all-digit hash parses as a YAML number; the error says to quote it.
+    expect(() => parseConfig(minimal.replace("a".repeat(64), "1".repeat(64)), "c.yaml")).toThrow(
+      /quoted string/,
+    );
   });
 
   it("reads secret files only when private", () => {

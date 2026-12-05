@@ -1,0 +1,50 @@
+# belaygate gateway. Install: see docs/install.md
+#   cp belaygate.service /etc/systemd/system/ && systemctl enable --now belaygate
+# Reload the policy without a restart: systemctl reload belaygate
+
+[Unit]
+Description=belaygate MCP gateway for Proxmox
+Documentation=https://github.com/juanbeniteza/belaygate
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=belaygate
+Group=belaygate
+Environment=BELAYGATE_CONFIG=/etc/belaygate/belaygate.yaml
+ExecStart=/usr/bin/env belaygate serve
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+
+# /var/lib/belaygate, mode 0700, owned by the service user.
+StateDirectory=belaygate
+StateDirectoryMode=0700
+UMask=0077
+
+# Hardening. The gateway needs the network and its state directory, nothing else.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+
+[Install]
+WantedBy=multi-user.target
