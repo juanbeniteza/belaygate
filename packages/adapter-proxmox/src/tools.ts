@@ -19,7 +19,7 @@ import {
   resolveGuest,
   targetGuest,
 } from "./guests.js";
-import { createSnapshotProvider } from "./snapshots.js";
+import { createSnapshotProvider, snapshotReport } from "./snapshots.js";
 
 export interface ToolOptions {
   /** Max wait for power and config tasks. Default 2 minutes. */
@@ -339,6 +339,33 @@ export function createTools(client: PveClient, options: ToolOptions = {}): Adapt
         const t = ctx.action.targets[0];
         if (!t) throw new BelaygateError("PVE_BAD_TARGET", "action has no target");
         return { vmid: Number(t.id), snapshots: await snapshots.list(t, ctx.signal) };
+      },
+    }),
+
+    tool({
+      name: "pve_snapshot_support",
+      title: "Check snapshot support",
+      description:
+        "Check which guests Proxmox can snapshot, and why not for the others (bind mounts, passthrough disks, storage without snapshots). A policy rule with `snapshot: before` refuses changes to guests that cannot be snapshotted. Give vmid to check one guest.",
+      risk: "read",
+      input: z.strictObject({ vmid: vmid.optional() }),
+      async describe(args, signal) {
+        if (args.vmid === undefined) {
+          return { targets: [], summary: "Check snapshot support of all guests" };
+        }
+        return guestAction("Check snapshot support of")({ vmid: args.vmid }, signal);
+      },
+      async execute(_args, ctx) {
+        const t = ctx.action.targets[0];
+        const guests = t
+          ? [await resolveGuest(client, targetGuest(t).vmid, ctx.signal)]
+          : await listGuests(client, ctx.signal);
+        const rows = await snapshotReport(client, guests, ctx.signal);
+        const ok = rows.filter((r) => r.snapshot).length;
+        return {
+          summary: `${ok} of ${rows.length} guest(s) can be snapshotted`,
+          guests: rows,
+        };
       },
     }),
 

@@ -10,8 +10,9 @@
 #     into /opt/belaygate/node (private to belaygate; the system's Node is not touched)
 #   - installs the belaygate npm package into /opt/belaygate/app (install scripts disabled)
 #     and writes /usr/local/bin/belaygate
-#   - creates the system user `belaygate` and /etc/belaygate, and copies the example config
-#     and policy there if they do not exist yet (existing files are never changed)
+#   - creates the system user `belaygate` and /etc/belaygate, and copies the example policy
+#     there if there is none yet (existing files are never changed); `belaygate init` then
+#     writes the config
 #   - installs /etc/systemd/system/belaygate.service; it does not enable or start it on a
 #     first install, because the config needs your Proxmox details first. On an upgrade, a
 #     running service is restarted.
@@ -171,17 +172,16 @@ if ! id belaygate >/dev/null 2>&1; then
   fi
 fi
 
-first_install=no
 mkdir -p "$config_dir"
 chown root:belaygate "$config_dir"
 chmod 0750 "$config_dir"
 if [ ! -e "$config_dir/policy.yaml" ]; then
-  install -m 0644 -o root -g root "$pkg/share/policy.example.yaml" "$config_dir/policy.yaml"
-  first_install=yes
+  sed '/^# yaml-language-server:/d' "$pkg/share/policy.example.yaml" >"$temporary/policy.yaml"
+  install -m 0644 -o root -g root "$temporary/policy.yaml" "$config_dir/policy.yaml"
 fi
-if [ ! -e "$config_dir/belaygate.yaml" ]; then
-  install -m 0640 -o root -g belaygate "$pkg/share/belaygate.example.yaml" "$config_dir/belaygate.yaml"
-  first_install=yes
+configured=no
+if [ -e "$config_dir/belaygate.yaml" ] && ! grep -Eq 'token_sha256: *"?0{64}' "$config_dir/belaygate.yaml"; then
+  configured=yes
 fi
 # Reference copies of the current examples, for comparing after an upgrade.
 install -m 0644 "$pkg/share/policy.example.yaml" "$config_dir/policy.example.yaml"
@@ -199,20 +199,13 @@ else
 fi
 
 say "installed ${installed:-belaygate} to $prefix"
-if [ "$first_install" = yes ]; then
+if [ "$configured" = no ]; then
   cat <<EOF
 
-Next steps (details: https://github.com/juanbeniteza/belaygate/blob/main/docs/install.md):
+Next:
+  1. belaygate init                        connects to Proxmox and writes the config
+  2. systemctl enable --now belaygate      starts it (journalctl -u belaygate -f for logs)
 
-  1. Save the Proxmox API token, one line user@realm!tokenid=secret:
-       install -m 0600 -o belaygate -g belaygate /dev/null $config_dir/pve.token
-       nano $config_dir/pve.token
-  2. Create a token for your agent and note the bgt_... value:
-       belaygate agent-token --name claude
-  3. Edit $config_dir/belaygate.yaml (listen address, agent hash, Proxmox URL and
-     fingerprint) and $config_dir/policy.yaml, then check the policy:
-       belaygate policy check $config_dir/policy.yaml
-  4. Start it:
-       systemctl enable --now belaygate && journalctl -u belaygate -f
+Details: https://github.com/juanbeniteza/belaygate#set-up
 EOF
 fi

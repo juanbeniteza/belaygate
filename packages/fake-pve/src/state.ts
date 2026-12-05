@@ -267,6 +267,23 @@ export function defaultCluster(): FakeCluster {
         snapshots: [],
       },
       {
+        vmid: 107,
+        type: "lxc",
+        node: "pve2",
+        status: "running",
+        config: {
+          hostname: "media",
+          memory: 2048,
+          cores: 2,
+          tags: "media",
+          rootfs: "local-zfs:subvol-107-disk-0,size=8G",
+          mp0: "/tank/media,mp=/media",
+          ostype: "debian",
+          unprivileged: 1,
+        },
+        snapshots: [],
+      },
+      {
         vmid: 9000,
         type: "qemu",
         node: "pve1",

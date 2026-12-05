@@ -13,15 +13,26 @@ Claude Code and the commands to approve requests. Nothing real is touched.
 ## Set up for real
 
 1. **Create a Proxmox API token** with the least privilege you need:
-   [proxmox-token.md](proxmox-token.md). Save it as one line, `user@realm!tokenid=secret`,
-   in a file only the gateway user can read (`chmod 600`).
-2. **Write a policy.** Start from [examples/policy.yaml](../examples/policy.yaml) and the
-   [policy reference](policy.md). Make it owned by root (or the gateway user) and not
-   writable by others (`chmod 644`). Check it with `belaygate policy check policy.yaml`.
-3. **Create an agent token** with `belaygate agent-token --name claude`. Put the printed
-   `token_sha256` in the config; give the token itself to the agent's MCP client.
-4. **Write the config.** Start from [examples/belaygate.yaml](../examples/belaygate.yaml).
-5. **Run** `belaygate serve --config /etc/belaygate/belaygate.yaml`.
+   [proxmox-token.md](proxmox-token.md).
+2. **Run `belaygate init`.** It asks for the Proxmox address and token, shows the
+   certificate fingerprint for you to confirm, checks that the token works, and writes
+   `belaygate.yaml`, `pve.token` (mode 0600) and, if there is none, the example
+   `policy.yaml`. Nothing is written until Proxmox answers. Run as root, it writes to
+   `/etc/belaygate` and makes the token file readable only by the `belaygate` user;
+   otherwise it writes to the current folder (`--dir` to choose). It refuses to replace a
+   config that is already set up unless you pass `--force`, which keeps the old file as
+   `belaygate.yaml.bak`.
+3. **Adjust the policy** if you want. See the [policy reference](policy.md). It must not be
+   writable by group or others (`chmod 644`).
+4. **Run** `belaygate serve` (or the systemd unit).
+
+To set up by hand instead, start from [examples/belaygate.yaml](../examples/belaygate.yaml),
+create the agent token with `belaygate agent-token --name claude`, and put the token in a
+file as one line, `user@realm!tokenid=secret`, with `chmod 600`.
+
+`belaygate check` reads the config, checks the policy, connects to Proxmox with the token,
+and lists the guests Proxmox cannot snapshot, with the reason. It also names the policy
+rules that need a snapshot and would therefore refuse calls on those guests.
 
 Run the gateway in its own small VM or LXC container, as its own user, not on the
 hypervisor and not where the agent runs. The agent should be able to reach the gateway's
@@ -97,6 +108,9 @@ records it in `snapshots.json` in the state directory. Gateway snapshots are nam
 so an agent cannot remove the undo point for its own change. If a target
 cannot be snapshotted (for example a raw disk on directory storage, or a container with a
 bind mount), the call does not run.
+
+To see which guests can be snapshotted, run `belaygate check`. Agents can ask the same with
+the `pve_snapshot_support` tool, and `gate_plan` says it for a planned call.
 
 Gateway snapshots older than `snapshots.ttl`, or beyond `snapshots.keep` per guest, are
 deleted hourly. Snapshots made by people or other tools are never touched.

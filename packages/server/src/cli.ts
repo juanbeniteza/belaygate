@@ -15,14 +15,18 @@ import {
 } from "@belaygate/core";
 import { adminRequest } from "./admin.js";
 import { generateAgentToken } from "./auth.js";
+import { formatBlocks, formatSnapshotReport, runCheck } from "./check.js";
 import { loadConfig } from "./config.js";
 import { startDev } from "./dev.js";
+import { examplePolicy, lookupUser, runInit, TerminalPrompter } from "./init.js";
 import { startGateway } from "./runtime.js";
 import { VERSION } from "./version.js";
 
 const HELP = `belaygate - policy gateway between AI agents and Proxmox
 
 Usage:
+  belaygate init [--dir DIR] [--force]       set up: connect to Proxmox and write the config
+  belaygate check [--config FILE]            check the config, Proxmox token and snapshots
   belaygate serve [--config FILE]            run the gateway
   belaygate dev [--host H] [--port 8787]     run against a fake cluster (no real systems)
   belaygate agent-token [--name NAME]        create a bearer token for an agent
@@ -50,6 +54,8 @@ async function main(argv: string[]): Promise<number> {
     allowPositionals: true,
     options: {
       config: { type: "string" },
+      dir: { type: "string" },
+      force: { type: "boolean" },
       socket: { type: "string" },
       port: { type: "string" },
       host: { type: "string" },
@@ -87,6 +93,63 @@ async function main(argv: string[]): Promise<number> {
   }
 
   switch (cmd) {
+    case "init": {
+      const root = process.getuid?.() === 0;
+      const dir = values.dir ?? (root ? "/etc/belaygate" : process.cwd());
+      const serviceUser = root ? lookupUser("belaygate") : undefined;
+      const prompter = new TerminalPrompter();
+      let r: Awaited<ReturnType<typeof runInit>>;
+      try {
+        r = await runInit({
+          dir,
+          prompter,
+          ...(values.force && { force: true }),
+          policyTemplate: examplePolicy(),
+          ...(serviceUser && { serviceUser }),
+        });
+      } finally {
+        prompter.close();
+      }
+      const start = serviceUser
+        ? "systemctl enable --now belaygate"
+        : `belaygate serve --config ${r.configPath}`;
+      console.log(`
+Done. Wrote ${r.configPath}, pve.token${r.wrotePolicy ? " and policy.yaml" : " (kept your policy.yaml)"} in ${r.dir}.
+The policy lets the agent read everything and asks you before any change. Edit policy.yaml to change that.
+
+Start belaygate:
+  ${start}
+
+Connect your agent. This token is shown only once:
+
+  Claude Code:
+    claude mcp add --transport http belaygate ${r.mcpUrl} --header "Authorization: Bearer ${r.agentToken}"
+
+  Codex (~/.codex/config.toml, then export BELAYGATE_TOKEN=${r.agentToken}):
+    [mcp_servers.belaygate]
+    url = "${r.mcpUrl}"
+    bearer_token_env_var = "BELAYGATE_TOKEN"
+
+${formatSnapshotReport(r.report.guests)}
+
+Check the setup again at any time: belaygate check`);
+      return 0;
+    }
+
+    case "check": {
+      const loaded = loadConfig(configPath());
+      const r = await runCheck(loaded);
+      const pinned = loaded.config.proxmox.fingerprint !== undefined ? ", certificate pinned" : "";
+      console.log(`ok  config  ${loaded.path}
+ok  policy  ${r.policy.rules} rule(s), default ${r.policy.defaultDecision}
+ok  proxmox ${loaded.config.proxmox.url}: Proxmox VE ${r.cluster.version}, ${r.cluster.nodes} node(s), ${r.cluster.guests.length} guest(s) visible${pinned}
+
+${formatSnapshotReport(r.cluster.guests)}`);
+      const blocks = formatBlocks(r.blocks);
+      if (blocks) console.log(`\n${blocks}`);
+      return 0;
+    }
+
     case "serve": {
       const running = await startGateway({ loaded: loadConfig(configPath()) });
       console.error(`belaygate listening on ${running.url}/mcp`);

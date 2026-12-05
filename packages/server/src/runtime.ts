@@ -17,12 +17,8 @@ import type { Hono } from "hono";
 import { createAdminApp, listenAdmin } from "./admin.js";
 import { ApprovalState } from "./approval-state.js";
 import { type ApprovalChannel, cliChannel, ntfyChannel } from "./channels.js";
-import {
-  checkPolicyPermissions,
-  type LoadedConfig,
-  parsePveToken,
-  readSecretFile,
-} from "./config.js";
+import { proxmoxOptions } from "./check.js";
+import { checkPolicyPermissions, type LoadedConfig, readSecretFile } from "./config.js";
 import { Gateway } from "./gateway.js";
 import { createHttpApp } from "./http.js";
 import { pruneSnapshots } from "./prune.js";
@@ -234,24 +230,10 @@ export async function startGateway(options: StartOptions): Promise<RunningGatewa
 }
 
 function buildProxmoxAdapter(loaded: LoadedConfig): ProviderAdapter {
-  const { config, resolvePath } = loaded;
-  const pve = config.proxmox;
-  const { tokenId, tokenSecret } = parsePveToken(
-    readSecretFile(resolvePath(pve.token_file), "Proxmox token file"),
-  );
-  if (pve.insecure_skip_verify) {
+  if (loaded.config.proxmox.insecure_skip_verify) {
     console.error(
       "warning: proxmox.insecure_skip_verify is set; anyone on the network path can steal the API token",
     );
   }
-  return createProxmoxAdapter({
-    baseUrl: pve.url,
-    tokenId,
-    tokenSecret,
-    tls: {
-      ...(pve.fingerprint !== undefined && { fingerprint: pve.fingerprint }),
-      ...(pve.ca_file !== undefined && { ca: readFileSync(resolvePath(pve.ca_file), "utf8") }),
-      ...(pve.insecure_skip_verify && { insecureSkipVerify: true }),
-    },
-  });
+  return createProxmoxAdapter(proxmoxOptions(loaded));
 }
