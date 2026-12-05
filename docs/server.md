@@ -38,6 +38,21 @@ Run the gateway in its own small VM or LXC container, as its own user, not on th
 hypervisor and not where the agent runs. The agent should be able to reach the gateway's
 port and nothing else of the cluster's API.
 
+### More than one cluster
+
+One gateway talks to one Proxmox cluster. For another cluster (or a standalone node), run a
+second gateway on the same machine, set up in its own directory and on its own port:
+
+```sh
+belaygate init --dir /etc/belaygate-dev     # answer 8788 for the port
+```
+
+When it is run as root after the install script, `init` gives the second gateway its own state
+directory (`/var/lib/belaygate-dev`), so the two never share an audit log or admin socket.
+It also prints the commands that create and start a `belaygate-dev` service, and names the MCP
+server `belaygate-dev` in the connect commands. Use `--config /etc/belaygate-dev/belaygate.yaml`
+with `pending`, `approve`, `check` and the other commands for that gateway.
+
 ## Connect an agent
 
 Claude Code:

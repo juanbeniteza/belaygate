@@ -37,7 +37,20 @@ export function configDisks(config: Record<string, unknown>): Disk[] {
     if (idx <= 0) continue;
     disks.push({ key, storage: volume.slice(0, idx), volume });
   }
-  return disks;
+  // The API returns keys in no particular order; sort them so mp0 comes before mp1 and mp10.
+  return disks.sort(
+    (a, b) => diskOrder(a.key) - diskOrder(b.key) || collator.compare(a.key, b.key),
+  );
+}
+
+const collator = new Intl.Collator("en", { numeric: true });
+const diskOrder = (key: string) => (key === "rootfs" ? 0 : 1);
+
+/** "a", "a and b", "a, b and c". */
+function listText(items: readonly string[]): string {
+  return items.length <= 1
+    ? (items[0] ?? "")
+    : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
 const STORAGE_HINT = "LVM-thin, ZFS, Ceph RBD or Btrfs";
@@ -57,16 +70,11 @@ export function snapshotSupport(
   const disks = configDisks(config);
   if (disks.length === 0) return { ok: false, reason: "it has no disks" };
   const problems: string[] = [];
+  // Bind mounts and passed-through disks share one explanation, at the first one's place.
+  const direct = disks.filter((d) => d.storage === "");
   for (const d of disks) {
-    const volume = capText(d.volume, 120);
     if (d.storage === "") {
-      // Proxmox refuses the whole snapshot when any mount point is a bind mount or device,
-      // even with backup=0 (checked on PVE 9.3).
-      problems.push(
-        type === "lxc"
-          ? `${d.key} is a bind mount (${volume}); Proxmox cannot snapshot a container with bind or device mounts`
-          : `${d.key} is a passed-through disk (${volume}); Proxmox cannot snapshot it`,
-      );
+      if (d === direct[0]) problems.push(directProblem(type, direct));
       continue;
     }
     const st = storageTypes.get(d.storage);
@@ -89,6 +97,23 @@ export function snapshotSupport(
     );
   }
   return problems.length === 0 ? { ok: true } : { ok: false, reason: problems.join("; ") };
+}
+
+// Proxmox refuses the whole snapshot when any mount point is a bind mount or device, even with
+// backup=0 (checked on PVE 9.3).
+function directProblem(type: "qemu" | "lxc", disks: readonly Disk[]): string {
+  const one = disks.length === 1;
+  const [first] = disks;
+  if (type === "lxc") {
+    const what = one
+      ? `${first?.key} is a bind mount (${capText(first?.volume ?? "", 120)})`
+      : `${listText(disks.map((d) => `${d.key} (${capText(d.volume, 60)})`))} are bind mounts`;
+    return `${what}; Proxmox cannot snapshot a container with bind or device mounts`;
+  }
+  const what = one
+    ? `${first?.key} is a passed-through disk (${capText(first?.volume ?? "", 120)})`
+    : `${listText(disks.map((d) => `${d.key} (${capText(d.volume, 60)})`))} are passed-through disks`;
+  return `${what}; Proxmox cannot snapshot ${one ? "it" : "them"}`;
 }
 
 export interface SnapshotReportRow {

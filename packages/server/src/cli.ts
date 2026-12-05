@@ -18,7 +18,14 @@ import { generateAgentToken } from "./auth.js";
 import { formatBlocks, formatSnapshotReport, runCheck } from "./check.js";
 import { loadConfig } from "./config.js";
 import { startDev } from "./dev.js";
-import { examplePolicy, lookupUser, runInit, TerminalPrompter } from "./init.js";
+import {
+  DEFAULT_CONFIG_DIR,
+  examplePolicy,
+  initInstance,
+  lookupUser,
+  runInit,
+  TerminalPrompter,
+} from "./init.js";
 import { startGateway } from "./runtime.js";
 import { VERSION } from "./version.js";
 
@@ -95,8 +102,12 @@ async function main(argv: string[]): Promise<number> {
   switch (cmd) {
     case "init": {
       const root = process.getuid?.() === 0;
-      const dir = values.dir ?? (root ? "/etc/belaygate" : process.cwd());
+      const dir = values.dir ?? (root ? DEFAULT_CONFIG_DIR : process.cwd());
       const serviceUser = root ? lookupUser("belaygate") : undefined;
+      const instance = initInstance(dir, {
+        serviceUser: serviceUser !== undefined,
+        dirGiven: values.dir !== undefined,
+      });
       const prompter = new TerminalPrompter();
       let r: Awaited<ReturnType<typeof runInit>>;
       try {
@@ -106,33 +117,37 @@ async function main(argv: string[]): Promise<number> {
           ...(values.force && { force: true }),
           policyTemplate: examplePolicy(),
           ...(serviceUser && { serviceUser }),
+          ...(instance.stateDir !== undefined && { stateDir: instance.stateDir }),
         });
       } finally {
         prompter.close();
       }
-      const start = serviceUser
-        ? "systemctl enable --now belaygate"
-        : `belaygate serve --config ${r.configPath}`;
+      const { name, configFlag } = instance;
+      const env =
+        name === "belaygate"
+          ? "BELAYGATE_TOKEN"
+          : `${name.toUpperCase().replace(/[^A-Z0-9]/g, "_")}_TOKEN`;
       console.log(`
 Done. Wrote ${r.configPath}, pve.token${r.wrotePolicy ? " and policy.yaml" : " (kept your policy.yaml)"} in ${r.dir}.
 The policy lets the agent read everything and asks you before any change. Edit policy.yaml to change that.
 
 Start belaygate:
-  ${start}
+${instance.start.map((c) => `  ${c}`).join("\n")}
 
 Connect your agent. This token is shown only once:
 
   Claude Code:
-    claude mcp add --transport http belaygate ${r.mcpUrl} --header "Authorization: Bearer ${r.agentToken}"
+    claude mcp add --transport http ${name} ${r.mcpUrl} --header "Authorization: Bearer ${r.agentToken}"
 
-  Codex (~/.codex/config.toml, then export BELAYGATE_TOKEN=${r.agentToken}):
-    [mcp_servers.belaygate]
+  Codex (~/.codex/config.toml, then export ${env}=${r.agentToken}):
+    [mcp_servers.${name}]
     url = "${r.mcpUrl}"
-    bearer_token_env_var = "BELAYGATE_TOKEN"
+    bearer_token_env_var = "${env}"
 
 ${formatSnapshotReport(r.report.guests)}
 
-Check the setup again at any time: belaygate check`);
+Approve requests with: belaygate pending${configFlag}
+Check the setup again at any time: belaygate check${configFlag}`);
       return 0;
     }
 

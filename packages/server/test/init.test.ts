@@ -13,6 +13,7 @@ import { loadConfig } from "../src/config.js";
 import {
   type CertProbe,
   examplePolicy,
+  initInstance,
   lookupUser,
   normalizeProxmoxUrl,
   type Prompter,
@@ -237,6 +238,40 @@ describe("belaygate check", () => {
     expect(text).toMatch(/107\s+media\s+mp0 is a bind mount \(\/tank\/media\)/);
     expect(formatBlocks(r.blocks)).toMatch(
       /pve_guest_config_set \(rule config-with-snapshot\): 103, 106, 107, 9000/,
+    );
+  });
+});
+
+describe("initInstance", () => {
+  it("uses the default service for /etc/belaygate", () => {
+    expect(initInstance("/etc/belaygate", { serviceUser: true, dirGiven: false })).toEqual({
+      name: "belaygate",
+      start: ["systemctl enable --now belaygate"],
+      configFlag: "",
+    });
+  });
+
+  it("gives a second gateway its own service, state directory and MCP name", () => {
+    const i = initInstance("/etc/belaygate-dev", { serviceUser: true, dirGiven: true });
+    expect(i.name).toBe("belaygate-dev");
+    expect(i.stateDir).toBe("/var/lib/belaygate-dev");
+    expect(i.configFlag).toBe(" --config /etc/belaygate-dev/belaygate.yaml");
+    expect(i.start[0]).toContain("StateDirectory=belaygate-dev");
+    expect(i.start[0]).toContain("> /etc/systemd/system/belaygate-dev.service");
+    expect(i.start[1]).toBe("systemctl daemon-reload && systemctl enable --now belaygate-dev");
+    expect(initInstance("/etc/office", { serviceUser: true, dirGiven: true }).name).toBe(
+      "belaygate-office",
+    );
+  });
+
+  it("runs from the directory without a service user", () => {
+    expect(initInstance("/home/u/pve", { serviceUser: false, dirGiven: false })).toEqual({
+      name: "belaygate",
+      start: ["belaygate serve --config /home/u/pve/belaygate.yaml"],
+      configFlag: " --config /home/u/pve/belaygate.yaml",
+    });
+    expect(initInstance("/home/u/lab", { serviceUser: false, dirGiven: true }).name).toBe(
+      "belaygate-lab",
     );
   });
 });

@@ -9,7 +9,7 @@
 #     24 build from nodejs.org, checks it against the release's SHASUMS256.txt and unpacks it
 #     into /opt/belaygate/node (private to belaygate; the system's Node is not touched)
 #   - installs the belaygate npm package into /opt/belaygate/app (install scripts disabled)
-#     and writes /usr/local/bin/belaygate
+#     and writes /usr/local/bin/belaygate (linked from /usr/bin/belaygate)
 #   - creates the system user `belaygate` and /etc/belaygate, and copies the example policy
 #     there if there is none yet (existing files are never changed); `belaygate init` then
 #     writes the config
@@ -22,7 +22,7 @@
 # for mirrors, BELAYGATE_PACKAGE to install another npm spec (a tarball or folder).
 #
 # Uninstall: systemctl disable --now belaygate; rm -rf /opt/belaygate /usr/local/bin/belaygate
-#   /etc/systemd/system/belaygate.service. /etc/belaygate and /var/lib/belaygate (your config,
+#   /usr/bin/belaygate /etc/systemd/system/belaygate.service. /etc/belaygate and /var/lib/belaygate (your config,
 #   audit log and state) are left for you to remove.
 set -eu
 
@@ -159,6 +159,11 @@ cat >"$temporary/belaygate" <<EOF
 exec "$node" "$pkg/dist/cli.js" "\$@"
 EOF
 install -m 0755 "$temporary/belaygate" /usr/local/bin/belaygate
+# Some shells start without /usr/local/bin on PATH, such as `pct exec` from the Proxmox host
+# and cron. Link the command into /usr/bin too, unless something else is already there.
+if [ ! -e /usr/bin/belaygate ] || [ "$(readlink /usr/bin/belaygate 2>/dev/null)" = /usr/local/bin/belaygate ]; then
+  ln -sf /usr/local/bin/belaygate /usr/bin/belaygate
+fi
 installed="$(/usr/local/bin/belaygate --version 2>/dev/null || true)"
 
 # --- user, config, service ----------------------------------------------------------------
