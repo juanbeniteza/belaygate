@@ -1,0 +1,32 @@
+{
+  "name": "@belaygate/adapter-proxmox",
+  "version": "0.0.0",
+  "description": "Proxmox VE adapter for belaygate: typed tools, live target resolution and snapshots.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@belaygate/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "@belaygate/core": "workspace:*",
+    "undici": "8.14.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@belaygate/fake-pve": "workspace:*"
+  }
+}

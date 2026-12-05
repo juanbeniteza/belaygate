@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    include: ["packages/*/test/**/*.test.ts"],
+    include: ["packages/*/test/**/*.test.ts", "test/**/*.test.ts"],
     coverage: {
       provider: "v8",
       include: ["packages/*/src/**/*.ts"],
@@ -12,7 +12,9 @@ export default defineConfig({
       },
     },
   },
-  resolve: {
-    conditions: ["@belaygate/source"],
+  // Resolve workspace packages to their TypeScript sources (see AGENTS.md).
+  resolve: { conditions: ["@belaygate/source"] },
+  ssr: {
+    resolve: { conditions: ["@belaygate/source"], externalConditions: ["@belaygate/source"] },
   },
 });

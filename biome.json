@@ -18,7 +18,13 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "complexity": {
+        "useRegexLiterals": "off"
+      },
+      "suspicious": {
+        "noControlCharactersInRegex": "off"
+      }
     }
   },
   "javascript": {

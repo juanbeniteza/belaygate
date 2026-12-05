@@ -41,3 +41,7 @@ condition, so no build is needed for tests or typechecking.
    Use `.js` extensions in relative imports.
 7. Add a changeset (`pnpm changeset`) for changes to published packages.
 8. Conventional commit titles (`feat(core): ...`, `fix(proxmox): ...`).
+9. Never put invisible or bidi control characters in source. Biome rewrites `\u` escapes
+   in regex and string literals into the raw characters, so write them as double-escaped
+   `new RegExp("\\u202e")` strings or `String.fromCharCode(0x202e)`.
+   `test/repo-hygiene.test.ts` fails the build if one slips in.
