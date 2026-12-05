@@ -29,10 +29,11 @@
     "belaygate": "./dist/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "share"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-share.mjs",
     "dev": "tsx --conditions=@belaygate/source src/cli.ts dev"
   },
   "engines": {

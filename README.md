@@ -34,7 +34,13 @@ connect Claude Code. (Once released on npm: `npx belaygate dev`.)
 
 New to this? Read **[Getting started](docs/getting-started.md)**: what belaygate does, how
 to think about it, and a step-by-step setup. Then [install it in an LXC container](docs/install.md)
-(systemd or Docker). Reference: [Running the gateway](docs/server.md).
+(systemd or Docker), or use the installer:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/juanbeniteza/belaygate/main/install.sh | sudo sh
+```
+
+Reference: [Running the gateway](docs/server.md).
 
 ## How a call flows
 

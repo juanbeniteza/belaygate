@@ -10,6 +10,24 @@ cannot read the token or edit the policy.
 
 Prefer Docker? See [Docker](#docker) at the end.
 
+## Quick install
+
+Inside the container (step 1 below), as root:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/juanbeniteza/belaygate/main/install.sh -o install.sh
+less install.sh      # read it first
+sh install.sh        # or: sh install.sh 0.1.0
+```
+
+It installs Node.js if needed (the official build, checked against its SHA-256), puts
+belaygate in `/opt/belaygate`, creates the `belaygate` user, copies the example config and
+policy to `/etc/belaygate` and installs the systemd unit. It does not start the service.
+Then do steps 3 (token and agent token), 4 (config), 5 (`systemctl enable --now
+belaygate`) and 6 below. Run it again to upgrade; your config is never overwritten.
+
+The rest of this page does the same by hand.
+
 ## 1. Create the container
 
 In the Proxmox UI or on a node shell. Use a Debian 13 template, unprivileged, with a small
