@@ -78,20 +78,14 @@ storage types do not support snapshots), the call does not run.
 
 ## Try it on a fake cluster
 
-You need Node.js 22.12 or newer and git. While the first release is not on npm yet, run it
-from a clone:
+You need Node.js 22.12 or newer:
 
 ```sh
-git clone https://github.com/juanbeniteza/belaygate.git
-cd belaygate
-corepack enable        # provides pnpm
-pnpm install
-pnpm build
-node packages/server/dist/cli.js dev
+npx belaygate dev
 ```
 
-(Once it is on npm, this will be `npx belaygate dev`, and `belaygate` below instead of
-`node packages/server/dist/cli.js`.)
+(Or install it once with `npm install -g belaygate` and run `belaygate dev`. In the
+commands below, use `npx belaygate` if you did not install it.)
 
 `dev` starts a gateway against a built-in **fake** Proxmox cluster. Nothing real is
 touched. It prints something like:
