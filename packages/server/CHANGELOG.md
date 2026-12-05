@@ -1,5 +1,21 @@
 # belaygate
 
+## 0.2.1
+
+### Patch Changes
+
+- e93d9dd: - `belaygate init` works in the Docker image: it listens on all of the container's interfaces, keeps state in the image's volume, asks for the Docker host's address for the connect commands, and prints the `docker run` command. The image has a `belaygate` command, so `docker exec belaygate belaygate pending` works.
+  - `belaygate init` describes the starter policy accurately (what runs without asking and what waits for approval).
+- 73e2f55: Fixes from the first real install:
+  
+  - Snapshot reasons name all of a guest's bind mounts (or passed-through disks) in one sentence, in order (mp0, mp1, mp10), instead of repeating the explanation for each.
+  - `belaygate init --dir` for a second gateway: gives it its own state directory, prints the commands for its own systemd service, and uses its own name in the agent connect commands. It also prints `--config` for `pending` and `check` when needed.
+  - The install script links `/usr/bin/belaygate`, so the command works in shells without `/usr/local/bin` on PATH, such as `pct exec`.
+- Updated dependencies [73e2f55]
+  - @belaygate/adapter-proxmox@0.2.1
+  - @belaygate/core@0.2.1
+  - @belaygate/fake-pve@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes
