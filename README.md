@@ -13,13 +13,22 @@ instead of a root shell. Every call goes through a written policy:
   out-of-band channel (CLI, push notification). Each approval is bound to the exact
   arguments, used once, and expires.
 - **Snapshot before change.** Rules can require a snapshot before a call runs, and
-  `rollback_last` undoes what the gateway did.
+  `gate_rollback_last` undoes what the gateway did.
 - **Tamper-evident audit.** Every decision and result goes to an append-only, hash-chained
   JSONL log.
 
-> **Status: pre-alpha.** The policy engine, approvals and audit log (`packages/core`) work
-> and are tested. The Proxmox adapter and the MCP server are next.
-> Do not point this at a cluster you care about yet.
+> **Status: alpha.** The policy engine, approvals, audit log, Proxmox adapter and MCP
+> server work and are tested, including against a real Proxmox VE 9 cluster. Expect rough
+> edges, and start with a test guest.
+
+## Try it
+
+```sh
+npx belaygate dev
+```
+
+This runs the gateway against a built-in fake Proxmox cluster and prints the command to
+connect Claude Code. Then see [Running the gateway](docs/server.md) for a real setup.
 
 ## How a call flows
 
@@ -51,7 +60,8 @@ rules:
     snapshot: before
 ```
 
-See the [policy reference](docs/policy.md) and a fuller [example](examples/policy.yaml).
+See the [policy reference](docs/policy.md), a fuller [example](examples/policy.yaml), the
+[gateway config example](examples/belaygate.yaml) and the [Proxmox token guide](docs/proxmox-token.md).
 
 ## Design principles
 

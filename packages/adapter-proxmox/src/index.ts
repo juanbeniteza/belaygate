@@ -1,6 +1,6 @@
 import type { ProviderAdapter } from "@belaygate/core";
 import { PveClient, type PveClientOptions } from "./client.js";
-import { PROVIDER } from "./guests.js";
+import { guestTarget, PROVIDER, resolveGuest, targetGuest } from "./guests.js";
 import { createSnapshotProvider } from "./snapshots.js";
 import { createTools, type ToolOptions } from "./tools.js";
 
@@ -13,6 +13,9 @@ export function createProxmoxAdapter(options: ProxmoxAdapterOptions): ProviderAd
     id: PROVIDER,
     tools: createTools(client, options),
     snapshots: createSnapshotProvider(client),
+    async resolveTarget(target, signal) {
+      return guestTarget(await resolveGuest(client, targetGuest(target).vmid, signal));
+    },
   };
 }
 

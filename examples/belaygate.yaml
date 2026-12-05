@@ -1,0 +1,42 @@
+# belaygate gateway config. Relative paths resolve against this file's folder.
+# Run: belaygate serve --config /etc/belaygate/belaygate.yaml
+
+listen:
+  # Bind to a LAN or tailnet address that your agents can reach. Never a public address.
+  host: 127.0.0.1
+  port: 8787
+
+# How phones and browsers reach this gateway, for the Approve and Deny buttons in ntfy.
+# public_url: https://belaygate.example.internal
+
+# Owned by root (or the gateway user) and not writable by group or others.
+policy: policy.yaml
+
+# Audit log, snapshot ledger, link signing key and admin socket. Created with mode 0700.
+state_dir: /var/lib/belaygate
+
+# One entry per agent. Create with: belaygate agent-token --name claude
+agents:
+  - name: claude
+    token_sha256: 0000000000000000000000000000000000000000000000000000000000000000
+
+proxmox:
+  url: https://pve1.example.internal:8006
+  # One line: user@realm!tokenid=secret. Mode 0600. See docs/proxmox-token.md.
+  token_file: /etc/belaygate/pve.token
+  # Pin the node's certificate (pvenode cert info). Recommended for self-signed setups.
+  fingerprint: "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99"
+  # Or trust a CA bundle instead:
+  # ca_file: /etc/belaygate/pve-root-ca.pem
+
+approvals:
+  # Push notifications with Approve and Deny buttons. Anyone who can read the topic can
+  # approve, so use a long random topic name or a protected topic with token_file.
+  # ntfy:
+  #   url: https://ntfy.sh
+  #   topic: belaygate-change-this-to-something-random
+  #   token_file: /etc/belaygate/ntfy.token
+
+snapshots:
+  ttl: 7d # gateway snapshots older than this are deleted
+  keep: 3 # and at most this many per guest

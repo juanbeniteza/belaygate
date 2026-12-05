@@ -17,6 +17,11 @@ export interface ProviderAdapter {
   readonly id: string;
   readonly tools: readonly AdapterTool[];
   readonly snapshots?: SnapshotProvider;
+  /**
+   * Re-reads a target from live provider data (current name, node and tags), so policy is
+   * evaluated against the present state rather than a stored copy.
+   */
+  resolveTarget?(target: Target, signal?: AbortSignal): Promise<Target>;
 }
 
 export interface ResolvedAction {

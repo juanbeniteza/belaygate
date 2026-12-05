@@ -1,8 +1,17 @@
 {
   "files": [],
   "references": [
-    { "path": "packages/core" },
-    { "path": "packages/fake-pve" },
-    { "path": "packages/adapter-proxmox" }
+    {
+      "path": "packages/core"
+    },
+    {
+      "path": "packages/fake-pve"
+    },
+    {
+      "path": "packages/adapter-proxmox"
+    },
+    {
+      "path": "packages/server"
+    }
   ]
 }
