@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { isIP } from "node:net";
 import { networkInterfaces } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { connect } from "node:tls";
 import { normalizeFingerprint, PveClient, type PveClientOptions } from "@belaygate/adapter-proxmox";
 import { BelaygateError } from "@belaygate/core";
@@ -402,6 +402,53 @@ export function examplePolicy(): string {
 }
 
 /** Prompts on a terminal; the secret is read with echo off. Piped input works line by line. */
+export const DEFAULT_CONFIG_DIR = "/etc/belaygate";
+
+export interface InitInstance {
+  /** Name for the MCP server entry and, for a second systemd instance, its service. */
+  name: string;
+  /** state_dir for the config; undefined keeps runInit's default. */
+  stateDir?: string;
+  /** Commands that start the gateway. */
+  start: string[];
+  /** ` --config FILE` when the CLI would not find the config by itself, else "". */
+  configFlag: string;
+}
+
+/**
+ * How a gateway set up in `dir` is named and started. One gateway talks to one Proxmox
+ * cluster, so a second cluster gets a second config directory (`init --dir`). With a service
+ * user, that second gateway needs its own systemd service and state directory, so the two
+ * do not share an audit log or admin socket.
+ */
+export function initInstance(dir: string, options: { serviceUser: boolean; dirGiven: boolean }) {
+  const abs = resolve(dir);
+  const configPath = join(abs, "belaygate.yaml");
+  const base = basename(abs);
+  const isDefault = options.serviceUser && abs === DEFAULT_CONFIG_DIR;
+  let name = "belaygate";
+  if (options.dirGiven && !isDefault && /^[a-z0-9][a-z0-9_.-]{0,40}$/.test(base)) {
+    name = base.startsWith("belaygate") ? base : `belaygate-${base}`;
+  }
+  const configFlag = isDefault ? "" : ` --config ${configPath}`;
+  if (!options.serviceUser) {
+    return { name, start: [`belaygate serve${configFlag}`], configFlag } satisfies InitInstance;
+  }
+  if (isDefault || name === "belaygate") {
+    return { name, start: ["systemctl enable --now belaygate"], configFlag } satisfies InitInstance;
+  }
+  const unit = `/etc/systemd/system/${name}.service`;
+  return {
+    name,
+    stateDir: `/var/lib/${name}`,
+    start: [
+      `sed -e 's#${DEFAULT_CONFIG_DIR}/belaygate.yaml#${configPath}#' -e 's#^StateDirectory=belaygate$#StateDirectory=${name}#' /etc/systemd/system/belaygate.service > ${unit}`,
+      `systemctl daemon-reload && systemctl enable --now ${name}`,
+    ],
+    configFlag,
+  } satisfies InitInstance;
+}
+
 export class TerminalPrompter implements Prompter {
   private buffer = "";
   private waiting: ((line: string | undefined) => void) | undefined;

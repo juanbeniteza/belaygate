@@ -133,6 +133,22 @@ describe("snapshotSupport", () => {
       { rootfs: "local-lvm:vm-1-disk-0", mp0: "/mnt/host,mp=/data" },
       /^mp0 is a bind mount \(\/mnt\/host\); Proxmox cannot snapshot a container/,
     ],
+    [
+      // The API lists keys in any order; the reason names each mount once, sorted.
+      "lxc",
+      {
+        mp10: "/c,mp=/c",
+        rootfs: "local-lvm:vm-1-disk-0",
+        mp1: "/b,mp=/b",
+        mp0: "/a,mp=/a",
+      },
+      /^mp0 \(\/a\), mp1 \(\/b\) and mp10 \(\/c\) are bind mounts; Proxmox cannot snapshot a container with bind or device mounts$/,
+    ],
+    [
+      "qemu",
+      { scsi2: "/dev/sdc", scsi0: "local-lvm:vm-1-disk-0", scsi1: "/dev/sdb" },
+      /^scsi1 \(\/dev\/sdb\) and scsi2 \(\/dev\/sdc\) are passed-through disks; Proxmox cannot snapshot them$/,
+    ],
     ["qemu", { scsi0: "gone:vm-1-disk-0" }, /storage "gone", which this node does not list/],
     ["qemu", { template: 1, scsi0: "local-lvm:base-1-disk-0" }, /template/],
     ["lxc", { memory: 512 }, /no disks/],
