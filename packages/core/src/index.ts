@@ -1,4 +1,14 @@
 export {
+  type AdapterTool,
+  capText,
+  type ExecuteContext,
+  type ProviderAdapter,
+  type ResolvedAction,
+  type SnapshotInfo,
+  type SnapshotProvider,
+  type SnapshotSupport,
+} from "./adapter.js";
+export {
   ApprovalBroker,
   type ApprovalRequest,
   type ApprovalStatus,
