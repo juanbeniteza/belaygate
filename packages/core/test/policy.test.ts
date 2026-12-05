@@ -13,7 +13,7 @@ const lxc = (id: string, extra: Partial<Target> = {}): Target => ({
 
 const call = (over: Partial<PolicyCall> = {}): PolicyCall => ({
   agent: "claude",
-  tool: "pve.guest_stop",
+  tool: "pve_guest_stop",
   risk: "mutate",
   targets: [lxc("200")],
   ...over,
@@ -111,7 +111,7 @@ describe("evaluation order", () => {
       rules: [
         {
           id: "allow-200",
-          match: { tool: "pve.guest_stop", agent: "claude", target: { id: 200 } },
+          match: { tool: "pve_guest_stop", agent: "claude", target: { id: 200 } },
           decision: "allow",
         },
       ],
@@ -126,14 +126,14 @@ describe("evaluation order", () => {
       protected: { targets: [{ id: "200" }] },
       rules: [{ match: { risk: "read" }, decision: "allow" }],
     });
-    expect(p.evaluate(call({ risk: "read", tool: "pve.guest_status" })).decision).toBe("allow");
+    expect(p.evaluate(call({ risk: "read", tool: "pve_guest_status" })).decision).toBe("allow");
   });
 
   it("protected with decision ask forces out-of-band approval", () => {
     const p = policy({
       defaults: { approval: { channels: ["ntfy"] } },
       protected: { decision: "ask", targets: [{ tags: ["critical"] }] },
-      rules: [{ match: { tool: "pve.*" }, decision: "allow" }],
+      rules: [{ match: { tool: "pve_*" }, decision: "allow" }],
     });
     const ev = p.evaluate(call({ targets: [lxc("200", { tags: ["critical", "dns"] })] }));
     expect(ev.decision).toBe("ask");
@@ -148,7 +148,7 @@ describe("evaluation order", () => {
   it("protected with decision ask still respects a deny rule", () => {
     const p = policy({
       protected: { decision: "ask", targets: [{ id: "200" }] },
-      rules: [{ match: { tool: "pve.guest_stop" }, decision: "deny" }],
+      rules: [{ match: { tool: "pve_guest_stop" }, decision: "deny" }],
     });
     expect(p.evaluate(call())).toMatchObject({ decision: "deny", reason: "protected" });
   });
@@ -159,7 +159,7 @@ describe("evaluation order", () => {
         { id: "broad-deny", match: { risk: "mutate" }, decision: "deny" },
         {
           id: "specific-allow",
-          match: { tool: "pve.guest_stop", agent: "claude", target: { id: "200" } },
+          match: { tool: "pve_guest_stop", agent: "claude", target: { id: "200" } },
           decision: "allow",
         },
       ],
@@ -170,12 +170,12 @@ describe("evaluation order", () => {
   it("the most specific rule wins among allow and ask", () => {
     const p = policy({
       rules: [
-        { id: "ask-all", match: { tool: "pve.*" }, decision: "ask" },
-        { id: "allow-stop", match: { tool: "pve.guest_stop" }, decision: "allow" },
+        { id: "ask-all", match: { tool: "pve_*" }, decision: "ask" },
+        { id: "allow-stop", match: { tool: "pve_guest_stop" }, decision: "allow" },
       ],
     });
     expect(p.evaluate(call())).toMatchObject({ decision: "allow", rule: "allow-stop" });
-    expect(p.evaluate(call({ tool: "pve.guest_reboot" }))).toMatchObject({
+    expect(p.evaluate(call({ tool: "pve_guest_reboot" }))).toMatchObject({
       decision: "ask",
       rule: "ask-all",
     });
@@ -184,8 +184,8 @@ describe("evaluation order", () => {
   it("an exact tool name is more specific than a glob", () => {
     const p = policy({
       rules: [
-        { id: "glob", match: { tool: "pve.guest_*" }, decision: "allow" },
-        { id: "exact", match: { tool: "pve.guest_stop" }, decision: "ask" },
+        { id: "glob", match: { tool: "pve_guest_*" }, decision: "allow" },
+        { id: "exact", match: { tool: "pve_guest_stop" }, decision: "ask" },
       ],
     });
     expect(p.evaluate(call()).rule).toBe("exact");
@@ -211,7 +211,7 @@ describe("evaluation order", () => {
 
   it("raises allow to ask for irreversible actions", () => {
     const p = policy({ rules: [{ id: "yolo", match: {}, decision: "allow" }] });
-    const ev = p.evaluate(call({ tool: "pve.guest_delete", risk: "irreversible" }));
+    const ev = p.evaluate(call({ tool: "pve_guest_delete", risk: "irreversible" }));
     expect(ev).toMatchObject({ decision: "ask", reason: "risk_floor", rule: "yolo" });
     expect(ev.approval?.outOfBandOnly).toBe(true);
   });
@@ -232,13 +232,13 @@ describe("matching", () => {
       "allow",
     );
     expect(only({ agent: ["codex", "grok"] }).evaluate(call()).decision).toBe("deny");
-    expect(only({ tool: ["pve.list_*", "pve.guest_?top"] }).evaluate(call()).decision).toBe(
+    expect(only({ tool: ["pve_list_*", "pve_guest_?top"] }).evaluate(call()).decision).toBe(
       "allow",
     );
   });
 
   it("treats glob metacharacters other than * and ? literally", () => {
-    expect(only({ tool: "pve.guest.stop" }).evaluate(call()).decision).toBe("deny");
+    expect(only({ tool: "pve_guest.stop" }).evaluate(call()).decision).toBe("deny");
     expect(only({ tool: "pve(guest_stop)" }).evaluate(call()).decision).toBe("deny");
   });
 
@@ -316,23 +316,23 @@ describe("multi-target calls", () => {
 describe("snapshots", () => {
   const p = policy({
     rules: [
-      { id: "cfg", match: { tool: "pve.guest_config_set" }, decision: "ask", snapshot: "before" },
+      { id: "cfg", match: { tool: "pve_guest_config_set" }, decision: "ask", snapshot: "before" },
       { id: "read", match: { risk: "read" }, decision: "allow" },
     ],
   });
 
   it("lists targets that need a snapshot", () => {
     const t = lxc("200");
-    const ev = p.evaluate(call({ tool: "pve.guest_config_set", targets: [t] }));
+    const ev = p.evaluate(call({ tool: "pve_guest_config_set", targets: [t] }));
     expect(ev.snapshotTargets).toEqual([t]);
     expect(ev.targets[0]?.snapshot).toBe(true);
   });
 
   it("never snapshots for reads or denials", () => {
-    expect(p.evaluate(call({ risk: "read", tool: "pve.guest_status" })).snapshotTargets).toEqual(
+    expect(p.evaluate(call({ risk: "read", tool: "pve_guest_status" })).snapshotTargets).toEqual(
       [],
     );
-    expect(p.evaluate(call({ tool: "pve.guest_delete" })).snapshotTargets).toEqual([]);
+    expect(p.evaluate(call({ tool: "pve_guest_delete" })).snapshotTargets).toEqual([]);
   });
 
   it("read rules cannot accidentally request snapshots", () => {
@@ -344,11 +344,11 @@ describe("snapshots", () => {
 describe("performance", () => {
   it("evaluates a 500-rule policy well under 10 ms per call", () => {
     const rules = Array.from({ length: 500 }, (_, i) => ({
-      match: { tool: `pve.tool_${i}_*`, target: { tags: [`t${i}`] } },
+      match: { tool: `pve_tool_${i}_*`, target: { tags: [`t${i}`] } },
       decision: "ask" as const,
     }));
     const p = policy({ rules, protected: { targets: [{ tags: ["critical"] }] } });
-    const c = call({ targets: [lxc("200", { tags: ["t499"] })], tool: "pve.tool_499_x" });
+    const c = call({ targets: [lxc("200", { tags: ["t499"] })], tool: "pve_tool_499_x" });
     p.evaluate(c);
     const n = 200;
     const start = performance.now();

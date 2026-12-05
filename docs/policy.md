@@ -11,7 +11,7 @@ Every call the gateway evaluates has:
 | Field     | Example                                                                       | Notes                                                             |
 | --------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `agent`   | `claude-ops`                                                                  | Name bound to the bearer token that made the call.                |
-| `tool`    | `pve.guest_stop`                                                              | MCP tool name.                                                    |
+| `tool`    | `pve_guest_stop`                                                              | MCP tool name.                                                    |
 | `risk`    | `mutate`                                                                      | Declared by the adapter for each tool, not by the agent.          |
 | `targets` | `[{provider: pve, kind: lxc, id: "120", name: web, node: pve1, tags: [dev]}]` | Resolved from live provider data, not from the agent's arguments. |
 
@@ -45,7 +45,7 @@ rules:
   - id: power-ask # optional, unique; shown in audit and approvals
     description: ... # optional
     match: # every listed field must match; {} matches everything
-      tool: [pve.guest_stop, "pve.guest_re*"]
+      tool: [pve_guest_stop, "pve_guest_re*"]
       agent: claude-*
       risk: [mutate, destructive]
       target: { kind: lxc, tags: [dev] }
@@ -74,7 +74,7 @@ every other character is literal. Matching is case-sensitive.
 | `tags`     | The target must carry **all** listed tags.                                    |
 
 A rule with a `target` selector never matches a call that has no targets (such as
-`pve.list_guests`).
+`pve_list_guests`).
 
 ### Durations
 
@@ -118,13 +118,13 @@ cases:
   - name: protected guest cannot be stopped
     call:
       agent: claude
-      tool: pve.guest_stop
+      tool: pve_guest_stop
       risk: mutate
       targets: [{ provider: pve, kind: lxc, id: 103, tags: [critical] }]
     expect: { decision: deny, reason: protected }
 
   - name: reads are fine
-    call: { agent: claude, tool: pve.list_guests, risk: read }
+    call: { agent: claude, tool: pve_list_guests, risk: read }
     expect: allow
 ```
 

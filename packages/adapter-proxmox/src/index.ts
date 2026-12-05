@@ -6,7 +6,7 @@ import { createTools, type ToolOptions } from "./tools.js";
 
 export interface ProxmoxAdapterOptions extends PveClientOptions, ToolOptions {}
 
-/** Builds the Proxmox adapter: typed `pve.*` tools plus snapshot support for guests. */
+/** Builds the Proxmox adapter: typed `pve_*` tools plus snapshot support for guests. */
 export function createProxmoxAdapter(options: ProxmoxAdapterOptions): ProviderAdapter {
   const client = new PveClient(options);
   return {

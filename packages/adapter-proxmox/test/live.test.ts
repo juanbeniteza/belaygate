@@ -41,7 +41,7 @@ describe.runIf(configured)("live Proxmox", { timeout: 300_000 }, () => {
   const run = (name: string, args: unknown) => runTool(adapter!, name, args);
 
   beforeAll(async () => {
-    const { action } = await run("pve.guest_status", { vmid });
+    const { action } = await run("pve_guest_status", { vmid });
     if (!action.targets[0]?.tags?.includes(TEST_TAG)) {
       throw new Error(`refusing to run: guest ${vmid} is not tagged ${TEST_TAG}`);
     }
@@ -53,19 +53,19 @@ describe.runIf(configured)("live Proxmox", { timeout: 300_000 }, () => {
   });
 
   it("reads nodes, guests, storage and tasks", async () => {
-    const { result: nodes } = await run("pve.list_nodes", {});
+    const { result: nodes } = await run("pve_list_nodes", {});
     expect(nodes.length).toBeGreaterThan(0);
-    const { result: guests } = await run("pve.list_guests", {});
+    const { result: guests } = await run("pve_list_guests", {});
     expect(guests.some((g: { vmid: number }) => g.vmid === vmid)).toBe(true);
-    const { result: storage } = await run("pve.list_storage", {});
+    const { result: storage } = await run("pve_list_storage", {});
     expect(storage.length).toBeGreaterThan(0);
-    await run("pve.list_tasks", { vmid, limit: 5 });
-    const { result: cfg } = await run("pve.guest_config_get", { vmid });
+    await run("pve_list_tasks", { vmid, limit: 5 });
+    const { result: cfg } = await run("pve_guest_config_get", { vmid });
     expect(cfg.config.digest).toBeUndefined();
   });
 
   it("knows the test guest can be snapshotted", async () => {
-    const { action } = await run("pve.guest_status", { vmid });
+    const { action } = await run("pve_guest_status", { vmid });
     const t = action.targets[0];
     if (!t) throw new Error("no target");
     expect(await adapter?.snapshots?.support(t)).toEqual({ ok: true });
@@ -73,34 +73,34 @@ describe.runIf(configured)("live Proxmox", { timeout: 300_000 }, () => {
 
   it("snapshots, changes config, rolls back and restores the running state", async () => {
     const name = `live${Date.now().toString(36)}`;
-    const { result: before } = await run("pve.guest_status", { vmid });
-    const { result: cfg0 } = await run("pve.guest_config_get", { vmid });
+    const { result: before } = await run("pve_guest_status", { vmid });
+    const { result: cfg0 } = await run("pve_guest_config_get", { vmid });
     const mem0 = Number(cfg0.config.memory);
 
-    await run("pve.snapshot_create", { vmid, name, description: "belaygate live test" });
+    await run("pve_snapshot_create", { vmid, name, description: "belaygate live test" });
     try {
-      await run("pve.guest_config_set", { vmid, memory: mem0 + 128 });
-      const { result: cfg1 } = await run("pve.guest_config_get", { vmid });
+      await run("pve_guest_config_set", { vmid, memory: mem0 + 128 });
+      const { result: cfg1 } = await run("pve_guest_config_get", { vmid });
       expect(Number(cfg1.config.memory)).toBe(mem0 + 128);
 
-      await run("pve.snapshot_rollback", { vmid, name });
-      const { result: cfg2 } = await run("pve.guest_config_get", { vmid });
+      await run("pve_snapshot_rollback", { vmid, name });
+      const { result: cfg2 } = await run("pve_guest_config_get", { vmid });
       expect(Number(cfg2.config.memory)).toBe(mem0);
-      const { result: after } = await run("pve.guest_status", { vmid });
+      const { result: after } = await run("pve_guest_status", { vmid });
       expect(after.status).toBe(before.status);
     } finally {
-      await run("pve.snapshot_delete", { vmid, name });
+      await run("pve_snapshot_delete", { vmid, name });
     }
-    const { result: list } = await run("pve.snapshot_list", { vmid });
+    const { result: list } = await run("pve_snapshot_list", { vmid });
     expect(list.snapshots.map((s: { name: string }) => s.name)).not.toContain(name);
   });
 
   it("shuts down and starts the guest", async () => {
-    const { result: st } = await run("pve.guest_status", { vmid });
-    if (st.status !== "running") await run("pve.guest_start", { vmid });
-    const { result: down } = await run("pve.guest_shutdown", { vmid, timeout: 60 });
+    const { result: st } = await run("pve_guest_status", { vmid });
+    if (st.status !== "running") await run("pve_guest_start", { vmid });
+    const { result: down } = await run("pve_guest_shutdown", { vmid, timeout: 60 });
     expect(down.status).toBe("stopped");
-    const { result: up } = await run("pve.guest_start", { vmid });
+    const { result: up } = await run("pve_guest_start", { vmid });
     expect(up.status).toBe("running");
   });
 });

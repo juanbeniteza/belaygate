@@ -27,7 +27,7 @@ pveum role add BelaygateOperator --privs "VM.PowerMgmt VM.Snapshot VM.Snapshot.R
 | `VM.PowerMgmt`                                           | start, shutdown, stop, reboot         |
 | `VM.Snapshot`                                            | create and delete snapshots           |
 | `VM.Snapshot.Rollback`                                   | rollback                              |
-| `VM.Config.Memory`, `VM.Config.CPU`, `VM.Config.Options` | `pve.guest_config_set`                |
+| `VM.Config.Memory`, `VM.Config.CPU`, `VM.Config.Options` | `pve_guest_config_set`                |
 
 Leave out what you will never allow. Do **not** grant `VM.Allocate` (create and delete
 guests), `Sys.Modify`, `Permissions.Modify` or `Datastore.Allocate`.

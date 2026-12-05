@@ -18,7 +18,7 @@ function setup() {
   const broker = new ApprovalBroker(new MemoryApprovalStore(), { now: () => now });
   const input: CreateApprovalInput = {
     agent: "claude",
-    tool: "pve.guest_stop",
+    tool: "pve_guest_stop",
     risk: "mutate",
     targets: [{ provider: "pve", kind: "lxc", id: "120", name: "web" }],
     argsHash: hashArgs({ vmid: 120 }),

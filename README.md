@@ -43,10 +43,10 @@ rules:
     match: { risk: read }
     decision: allow
   - id: power
-    match: { tool: [pve.guest_stop, pve.guest_reboot] }
+    match: { tool: [pve_guest_stop, pve_guest_reboot] }
     decision: ask
   - id: config
-    match: { tool: pve.guest_config_set }
+    match: { tool: pve_guest_config_set }
     decision: ask
     snapshot: before
 ```
