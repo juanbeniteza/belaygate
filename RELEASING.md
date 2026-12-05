@@ -16,9 +16,20 @@ Close and reopen it (or push an empty commit to its branch) to run the checks be
 
 - An npm account with 2FA, and an npm organization named `belaygate` (for the
   `@belaygate/*` scope).
-- A granular npm access token that can publish `belaygate` and `@belaygate/*`, saved as the
-  repository secret `NPM_TOKEN`.
+- Trusted publishing for each of the four packages, so the workflow publishes without a
+  stored npm token. With npm 11.15 or newer, logged in as a maintainer (`npm login`):
+
+  ```sh
+  for p in belaygate @belaygate/core @belaygate/adapter-proxmox @belaygate/fake-pve; do
+    npm trust github "$p" --repo juanbeniteza/belaygate --file release.yml --allow-publish
+  done
+  npm trust list belaygate
+  ```
+
+  Then, for each package on npmjs.com: Settings → Publishing access → "Require two-factor
+  authentication and disallow tokens". A brand-new package must be published once by hand
+  before it can trust the workflow.
 - Settings → Actions → General → Workflow permissions: allow GitHub Actions to create and
   approve pull requests.
-- After the first release, make the GHCR package public: Packages → belaygate → Package
-  settings → Change visibility.
+- The GHCR package inherits the repository's public visibility. If it ever shows as
+  private: Packages → belaygate → Package settings → Change visibility.
