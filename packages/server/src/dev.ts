@@ -52,16 +52,17 @@ rules:
  */
 export async function startDev(
   port: number,
+  host = "127.0.0.1",
 ): Promise<{ running: RunningGateway; token: string; dir: string }> {
   const dir = mkdtempSync(join(tmpdir(), "belaygate-dev-"));
   const policyPath = join(dir, "policy.yaml");
   writeFileSync(policyPath, DEV_POLICY, { mode: 0o644 });
   const { token, sha256 } = generateAgentToken();
-  const configText = `listen: { host: 127.0.0.1, port: ${port} }
+  const configText = `listen: { host: "${host}", port: ${port} }
 policy: policy.yaml
 state_dir: state
 agents:
-  - { name: dev-agent, token_sha256: ${sha256} }
+  - { name: dev-agent, token_sha256: "${sha256}" }
 proxmox:
   url: http://fake-pve.invalid:8006
   token_file: unused

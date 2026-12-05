@@ -8,7 +8,12 @@ const duration = z
   .string()
   .refine((s) => tryParseDuration(s) !== undefined, "expected a duration such as 1h or 7d");
 
-const sha256Hex = z.string().regex(/^[0-9a-f]{64}$/, "expected a lowercase hex SHA-256 digest");
+const sha256Hex = z
+  .string({
+    error:
+      'expected a quoted string, e.g. token_sha256: "3f2a..." (an unquoted hash can read as a number)',
+  })
+  .regex(/^[0-9a-f]{64}$/, "expected a lowercase hex SHA-256 digest");
 
 export const configSchema = z.strictObject({
   listen: z

@@ -55,6 +55,7 @@ export {
 export {
   type PolicyDocument,
   type PolicyInput,
+  policyJsonSchema,
   policySchema,
   type RuleDocument,
   type TargetSelectorDocument,

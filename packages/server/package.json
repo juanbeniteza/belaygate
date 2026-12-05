@@ -3,7 +3,6 @@
   "version": "0.0.0",
   "description": "MCP gateway that lets AI agents operate Proxmox under a written policy: deny by default, protected guests, human approval, snapshot before change, hash-chained audit log.",
   "license": "Apache-2.0",
-  "type": "module",
   "keywords": [
     "mcp",
     "proxmox",
@@ -11,11 +10,14 @@
     "policy",
     "homelab"
   ],
+  "homepage": "https://github.com/juanbeniteza/belaygate#readme",
+  "bugs": "https://github.com/juanbeniteza/belaygate/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/juanbeniteza/belaygate.git",
     "directory": "packages/server"
   },
+  "type": "module",
   "exports": {
     ".": {
       "@belaygate/source": "./src/index.ts",
@@ -35,6 +37,10 @@
   },
   "engines": {
     "node": ">=22.12"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "dependencies": {
     "@belaygate/adapter-proxmox": "workspace:*",

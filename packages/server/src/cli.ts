@@ -9,6 +9,7 @@ import {
   formatTarget,
   Policy,
   parseGoldenCases,
+  policyJsonSchema,
   runGoldenCases,
   verifyAuditLines,
 } from "@belaygate/core";
@@ -22,10 +23,11 @@ const HELP = `belaygate - policy gateway between AI agents and Proxmox
 
 Usage:
   belaygate serve [--config FILE]            run the gateway
-  belaygate dev [--port 8787]                run against a fake cluster (no real systems)
+  belaygate dev [--host H] [--port 8787]     run against a fake cluster (no real systems)
   belaygate agent-token [--name NAME]        create a bearer token for an agent
   belaygate policy check FILE                validate a policy file
   belaygate policy test POLICY CASES         run golden test cases against a policy
+  belaygate policy schema                    print the policy JSON Schema
   belaygate pending                          list requests waiting for approval
   belaygate approve ID | deny ID             decide a pending request
   belaygate reload                           reload the policy (same as SIGHUP)
@@ -47,6 +49,7 @@ async function main(argv: string[]): Promise<number> {
       config: { type: "string" },
       socket: { type: "string" },
       port: { type: "string" },
+      host: { type: "string" },
       name: { type: "string" },
       n: { type: "string", short: "n" },
       json: { type: "boolean" },
@@ -82,12 +85,18 @@ async function main(argv: string[]): Promise<number> {
 
     case "dev": {
       const port = Number(values.port ?? 8787);
-      const { running, token, dir } = await startDev(port);
-      console.error(`belaygate dev gateway on ${running.url}/mcp (fake Proxmox cluster, nothing real is touched)
+      const host = values.host ?? "127.0.0.1";
+      if (!/^[A-Za-z0-9.:-]{1,253}$/.test(host)) {
+        console.error(`invalid --host ${host}`);
+        return 2;
+      }
+      const { running, token, dir } = await startDev(port, host);
+      const url = (running.url ?? "").replace("//0.0.0.0:", "//127.0.0.1:");
+      console.error(`belaygate dev gateway on ${url}/mcp (fake Proxmox cluster, nothing real is touched)
 state and policy: ${dir}
 
 Connect Claude Code:
-  claude mcp add --transport http belaygate ${running.url}/mcp --header "Authorization: Bearer ${token}"
+  claude mcp add --transport http belaygate ${url}/mcp --header "Authorization: Bearer ${token}"
 
 Approve requests from another terminal:
   belaygate pending --socket ${running.adminSocket}
@@ -108,12 +117,16 @@ Add to the gateway config:
 
 agents:
   - name: ${name}
-    token_sha256: ${sha256}
+    token_sha256: "${sha256}"
 `);
       return 0;
     }
 
     case "policy": {
+      if (sub === "schema") {
+        console.log(JSON.stringify(policyJsonSchema(), null, 2));
+        return 0;
+      }
       if (sub === "check" && rest[0]) {
         const p = Policy.fromYaml(readFileSync(rest[0], "utf8"));
         console.log(
@@ -132,7 +145,9 @@ agents:
         console.log(`\n${results.length - failed} passed, ${failed} failed`);
         return failed === 0 ? 0 : 1;
       }
-      console.error("usage: belaygate policy check FILE | policy test POLICY CASES");
+      console.error(
+        "usage: belaygate policy check FILE | policy test POLICY CASES | policy schema",
+      );
       return 2;
     }
 

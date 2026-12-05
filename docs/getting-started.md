@@ -126,6 +126,9 @@ The dev policy is in the folder printed at startup. Edit it and run
 
 ## Set it up for real
 
+This section explains each step. For copy-paste commands in a Debian LXC container with
+systemd (or Docker), follow [Install in an LXC container](install.md).
+
 ### 1. Decide where it runs
 
 Run belaygate in **its own small LXC container or VM**, not on the Proxmox host and not on

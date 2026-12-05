@@ -3,6 +3,13 @@
   "version": "0.0.0",
   "description": "Policy evaluation, approvals and tamper-evident audit for belaygate. No network or filesystem I/O.",
   "license": "Apache-2.0",
+  "homepage": "https://github.com/juanbeniteza/belaygate#readme",
+  "bugs": "https://github.com/juanbeniteza/belaygate/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/juanbeniteza/belaygate.git",
+    "directory": "packages/core"
+  },
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -20,6 +27,10 @@
   },
   "engines": {
     "node": ">=22.12"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "dependencies": {
     "yaml": "2.9.1",

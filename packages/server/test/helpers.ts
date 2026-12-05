@@ -45,8 +45,8 @@ export async function harness(options: HarnessOptions = {}) {
 policy: policy.yaml
 state_dir: state
 agents:
-  - { name: agent-a, token_sha256: ${a.sha256} }
-  - { name: agent-b, token_sha256: ${b.sha256} }
+  - { name: agent-a, token_sha256: "${a.sha256}" }
+  - { name: agent-b, token_sha256: "${b.sha256}" }
 proxmox:
   url: https://pve.example.invalid:8006
   token_file: unused
