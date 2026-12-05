@@ -27,13 +27,19 @@ agent ─► belaygate ─► policy ─┬─ deny ─────────�
                               └─ allow ────────────────────────────┴─► snapshot ─► Proxmox ─► audit
 ```
 
+![Claude Code lists guests through belaygate, is refused on a critical guest, and changes memory after a human approves it](docs/demo.gif)
+
+_Claude Code on a fake cluster (`npx belaygate dev`): a refusal on a `critical` guest, and a
+change that waits for approval in the second terminal, then runs after a snapshot._
+
 **What agents can do today:** read nodes, guests, storage, tasks and snapshots; start,
 shut down, stop and reboot guests; change a guest's memory, CPU cores, start-on-boot and
 notes; create, roll back and delete snapshots. They cannot create or delete guests, or
 change disks, networks or the nodes themselves. [All tools](docs/policy.md#proxmox-tools).
 
 > **Status: alpha.** It works and is tested against a real Proxmox VE 9 cluster (VE 8 is
-> untested). Expect rough edges, and start with a test guest.
+> untested). Expect rough edges, and start with a test guest. Use it at your own risk: see
+> the [disclaimer](#disclaimer).
 
 ## Try it in two minutes (no Proxmox needed)
 
@@ -213,6 +219,15 @@ pnpm check      # format, lint, typecheck, tests
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Disclaimer
+
+belaygate is provided "as is", without warranty of any kind, and the authors are not liable
+for any damage or data loss from using it (see sections 7 and 8 of the [license](LICENSE)).
+It reduces what an AI agent can do to your cluster; it does not make an agent safe, and it
+can have bugs. You decide what your policy allows, what you approve and what the Proxmox
+token may do, and you are responsible for the results. Keep backups (snapshots are not
+backups), start with a read-only token and a test guest, and read every approval request.
 
 ## License
 
