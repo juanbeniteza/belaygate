@@ -1,6 +1,6 @@
 ---
-
-## "belaygate": minor
+"belaygate": minor
+---
 
 Add `install.sh`, a one-line installer for Linux servers (Node.js from nodejs.org with a
 checksum check if needed, belaygate in /opt/belaygate, user, example config, systemd unit;
